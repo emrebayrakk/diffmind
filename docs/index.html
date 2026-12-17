@@ -173,6 +173,35 @@
     .fl { grid-template-columns: 1fr; gap: 6px; } .fl .num { text-align: left; }
     nav.top .btn { display: none; }
   }
+
+  /* setup guide */
+  .guide { display: grid; grid-template-columns: 250px 1fr; gap: 18px; align-items: start; }
+  .gnav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 80px; }
+  .gnav button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 11px; font-size: 14px; color: var(--dim); border: 1px solid transparent; }
+  .gnav button b { font: 600 11px var(--mono); color: var(--faint); width: 20px; }
+  .gnav button:hover { color: var(--fg); background: rgba(23,27,39,.6); }
+  .gnav button[aria-selected="true"] { color: var(--fg); background: var(--panel); border-color: var(--line-2); }
+  .gnav button[aria-selected="true"] b { color: var(--mint); }
+  .gpanel { display: none; border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, rgba(23,27,39,.75), rgba(17,20,29,.75)); padding: 26px 28px; }
+  .gpanel.on { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .gpanel h3 { margin: 0 0 6px; font-size: 21px; letter-spacing: -.01em; }
+  .gpanel > p { margin: 0 0 16px; color: var(--dim); font-size: 14.5px; }
+  .gpanel ol { margin: 0; padding: 0; list-style: none; counter-reset: g; display: grid; gap: 12px; }
+  .gpanel ol > li { counter-increment: g; position: relative; padding-left: 38px; color: var(--dim); font-size: 14.5px; }
+  .gpanel ol > li::before { content: counter(g); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font: 700 12px var(--mono); background: var(--panel-2); border: 1px solid var(--line-2); color: var(--mint); }
+  .gpanel b, .gpanel strong { color: var(--fg); }
+  .path { font-family: var(--mono); font-size: 12.5px; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+  .cmd { position: relative; margin: 8px 0 2px; }
+  .cmd pre { margin: 0; padding: 12px 48px 12px 14px; border-radius: 11px; border: 1px solid var(--line); background: #05070b; font: 13px/1.6 var(--mono); color: var(--fg); overflow-x: auto; }
+  .cmd pre::before { content: "> "; color: var(--mint); }
+  .cmd button { all: unset; cursor: pointer; position: absolute; right: 8px; top: 8px; font: 600 11px var(--mono); padding: 4px 8px; border-radius: 7px; color: var(--faint); border: 1px solid var(--line-2); background: var(--panel); }
+  .cmd button:hover { color: var(--fg); }
+  .note { margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; color: var(--dim); border: 1px solid rgba(75,140,255,.3); background: rgba(75,140,255,.07); }
+  .note.warn { border-color: rgba(251,191,36,.3); background: rgba(251,191,36,.06); }
+  .perm { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0 0; font-size: 13.5px; }
+  .perm dt { font-family: var(--mono); font-size: 12.5px; color: var(--fg); } .perm dd { margin: 0; color: var(--dim); }
+  @media (max-width: 960px) { .guide { grid-template-columns: 1fr; } .gnav { position: static; flex-direction: row; flex-wrap: wrap; } }
 </style>
 </head>
 <body>
@@ -194,7 +223,7 @@
       <a href="#how"><span class="tr">Nasıl çalışır</span><span class="en">How it works</span></a>
       <a href="#tokens"><span class="tr">Token tasarrufu</span><span class="en">Token saving</span></a>
       <a href="#security"><span class="tr">Güvenlik</span><span class="en">Security</span></a>
-      <a href="#usage"><span class="tr">Kullanım</span><span class="en">Usage</span></a>
+      <a href="#setup"><span class="tr">Kurulum</span><span class="en">Setup</span></a>
     </div>
     <div class="spacer"></div>
     <div class="lang" role="group" aria-label="Language">
@@ -209,7 +238,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <span class="pill"><span class="dot"></span><b>v0.2.0</b>
+    <span class="pill"><span class="dot"></span><b>v0.2.1</b>
       <span class="tr">Proje kuralları · çoklu prompt · dinamik efor · proje hafızası</span>
       <span class="en">Project rules · multi-prompt · dynamic effort · project memory</span>
     </span>
@@ -532,6 +561,132 @@
   </div>
 </section>
 
+<!-- SETUP GUIDE -->
+<section id="setup">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Kurulum rehberi</span><span class="en">Setup guide</span></div>
+      <h2><span class="tr">Sıfırdan ilk incelemeye</span><span class="en">From zero to your first review</span></h2>
+      <p class="sub"><span class="tr">Her adım birkaç dakika sürer. Token ve API anahtarları yalnızca Windows Kimlik Bilgisi Yöneticisi'nde saklanır.</span><span class="en">Each step takes a few minutes. Tokens and API keys are stored only in Windows Credential Manager.</span></p>
+    </div>
+    <div class="guide reveal">
+      <div class="gnav" role="tablist">
+        <button role="tab" data-g="app" aria-selected="true"><b>01</b><span class="tr">DiffMind kurulumu</span><span class="en">Install DiffMind</span></button>
+        <button role="tab" data-g="github" aria-selected="false"><b>02</b><span class="tr">GitHub bağlantısı</span><span class="en">Connect GitHub</span></button>
+        <button role="tab" data-g="gitlab" aria-selected="false"><b>03</b><span class="tr">GitLab bağlantısı</span><span class="en">Connect GitLab</span></button>
+        <button role="tab" data-g="claude" aria-selected="false"><b>04</b><span class="tr">Claude Code CLI</span><span class="en">Claude Code CLI</span></button>
+        <button role="tab" data-g="clis" aria-selected="false"><b>05</b>Gemini &amp; Codex CLI</button>
+        <button role="tab" data-g="api" aria-selected="false"><b>06</b><span class="tr">API sağlayıcıları</span><span class="en">API providers</span></button>
+        <button role="tab" data-g="local" aria-selected="false"><b>07</b><span class="tr">Yerel modeller</span><span class="en">Local models</span></button>
+        <button role="tab" data-g="project" aria-selected="false"><b>08</b><span class="tr">Proje ve otomasyon</span><span class="en">Project &amp; automation</span></button>
+      </div>
+      <div>
+        <div class="gpanel on" data-gp="app">
+          <h3><span class="tr">DiffMind'ı kurun</span><span class="en">Install DiffMind</span></h3>
+          <p><span class="tr">Windows 10/11 (x64). Kurulum yönetici izni istemez, kullanıcı klasörüne kurulur.</span><span class="en">Windows 10/11 (x64). The installer needs no admin rights and installs per user.</span></p>
+          <ol>
+            <li><span class="tr"><a class="grad" href="https://github.com/emrebayrakk/diffmind/releases/latest">Releases</a> sayfasından <span class="path">DiffMind_x.y.z_x64-setup.exe</span> dosyasını indirin.</span><span class="en">Download <span class="path">DiffMind_x.y.z_x64-setup.exe</span> from <a class="grad" href="https://github.com/emrebayrakk/diffmind/releases/latest">Releases</a>.</span></li>
+            <li><span class="tr">Dosyayı çalıştırın. SmartScreen uyarısı çıkarsa <b>Ek bilgi → Yine de çalıştır</b> deyin (uygulama henüz kod imzalı değil).</span><span class="en">Run it. If SmartScreen warns, choose <b>More info → Run anyway</b> (the app is not code-signed yet).</span></li>
+            <li><span class="tr">DiffMind açılır. Pencereyi kapatınca tepside çalışmaya devam eder; tamamen çıkmak için tepsi simgesi → <b>Çık</b>.</span><span class="en">DiffMind opens. Closing the window keeps it running in the tray; quit from the tray icon → <b>Quit</b>.</span></li>
+          </ol>
+          <div class="note warn"><span class="tr">Güncellerken eski sürümü kaldırma ekranında <b>"uygulama verilerini sil"</b> seçeneğini işaretlemeyin; ayarlarınız ve geçmişiniz korunur.</span><span class="en">When updating, do <b>not</b> tick <b>"delete application data"</b> on the uninstall screen; your settings and history are kept.</span></div>
+        </div>
+
+        <div class="gpanel" data-gp="github">
+          <h3><span class="tr">GitHub'ı bağlayın</span><span class="en">Connect GitHub</span></h3>
+          <p><span class="tr">Önerilen: yalnızca seçtiğiniz depolara erişen <b>fine-grained</b> kişisel erişim token'ı.</span><span class="en">Recommended: a <b>fine-grained</b> personal access token limited to the repositories you choose.</span></p>
+          <ol>
+            <li><span class="tr">GitHub'da <span class="path">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</span>.</span><span class="en">On GitHub open <span class="path">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</span>.</span></li>
+            <li><span class="tr"><b>Repository access</b> altında incelenecek depoları seçin ve şu izinleri verin:</span><span class="en">Under <b>Repository access</b> pick the repositories to review and grant:</span>
+              <dl class="perm"><dt>Metadata</dt><dd>Read</dd><dt>Contents</dt><dd>Read</dd><dt>Pull requests</dt><dd><span class="tr">Read and write (write yalnızca yorum yayınlamak için)</span><span class="en">Read and write (write is only needed to publish comments)</span></dd></dl>
+            </li>
+            <li><span class="tr">DiffMind'da <span class="path">Ayarlar → Bağlantılar → GitHub</span>, token'ı yapıştırın ve <b>Bağlantıyı test et</b>'e basın.</span><span class="en">In DiffMind open <span class="path">Settings → Connections → GitHub</span>, paste the token and click <b>Test connection</b>.</span></li>
+          </ol>
+          <div class="note"><span class="tr">Klasik token kullanıyorsanız <b>repo</b> kapsamı yeterlidir. GitHub Enterprise için sunucu adresini <span class="path">https://ghe.sirket.com</span> şeklinde girin.</span><span class="en">For a classic token the <b>repo</b> scope is enough. For GitHub Enterprise enter your server URL, e.g. <span class="path">https://ghe.company.com</span>.</span></div>
+        </div>
+
+        <div class="gpanel" data-gp="gitlab">
+          <h3><span class="tr">GitLab'ı bağlayın</span><span class="en">Connect GitLab</span></h3>
+          <p><span class="tr">gitlab.com ve kendi sunucunuzdaki GitLab desteklenir.</span><span class="en">gitlab.com and self-managed GitLab are supported.</span></p>
+          <ol>
+            <li><span class="tr">GitLab'da <span class="path">Preferences → Access tokens → Add new token</span>.</span><span class="en">On GitLab open <span class="path">Preferences → Access tokens → Add new token</span>.</span></li>
+            <li><span class="tr">Kapsam seçin:</span><span class="en">Choose scopes:</span>
+              <dl class="perm"><dt>read_api</dt><dd><span class="tr">yalnızca inceleme</span><span class="en">review only</span></dd><dt>api</dt><dd><span class="tr">MR'a tartışma/yorum yayınlamak için</span><span class="en">to publish discussions and notes on MRs</span></dd></dl>
+            </li>
+            <li><span class="tr">DiffMind'da <span class="path">Ayarlar → Bağlantılar → GitLab</span>; kendi sunucunuz varsa adresini (ör. <span class="path">https://gitlab.sirket.com</span>) girip token'ı yapıştırın ve test edin.</span><span class="en">In DiffMind open <span class="path">Settings → Connections → GitLab</span>; enter your server URL if self-managed (e.g. <span class="path">https://gitlab.company.com</span>), paste the token and test.</span></li>
+          </ol>
+        </div>
+
+        <div class="gpanel" data-gp="claude">
+          <h3><span class="tr">Claude Code CLI'ı ekleyin</span><span class="en">Add the Claude Code CLI</span></h3>
+          <p><span class="tr">Claude aboneliğinizle ya da Anthropic Console hesabınızla çalışır. DiffMind CLI'ı araçsız, salt-okunur modda ve kabuksuz çalıştırır.</span><span class="en">Works with your Claude subscription or Anthropic Console account. DiffMind runs it tool-less, read-only and without a shell.</span></p>
+          <ol>
+            <li><span class="tr">PowerShell'de Claude Code'u kurun:</span><span class="en">Install Claude Code in PowerShell:</span>
+              <div class="cmd"><pre>irm https://claude.ai/install.ps1 | iex</pre><button type="button" data-copy>copy</button></div>
+            </li>
+            <li><span class="tr">Yeni bir terminal açın ve bir kez giriş yapın (tarayıcıda oturum açılır):</span><span class="en">Open a new terminal and sign in once (a browser window opens):</span>
+              <div class="cmd"><pre>claude</pre><button type="button" data-copy>copy</button></div>
+            </li>
+            <li><span class="tr">DiffMind'da <span class="path">Yapay zekâ yönetimi → CLI ajanları → Yeniden algıla</span>. Claude Code "bulundu" görünür.</span><span class="en">In DiffMind open <span class="path">AI Management → CLI agents → Detect again</span>. Claude Code shows as found.</span></li>
+            <li><span class="tr"><b>CLI ajanı ekle → Claude Code CLI</b>. Çalıştırılabilir yolu boş bırakın; model isteğe bağlı (<span class="path">sonnet</span>, <span class="path">opus</span>). Kaydedip <b>Bağlantıyı test et</b>.</span><span class="en"><b>Add CLI agent → Claude Code CLI</b>. Leave the executable path empty; the model is optional (<span class="path">sonnet</span>, <span class="path">opus</span>). Save and click <b>Test connection</b>.</span></li>
+            <li><span class="tr">Uzak işleme olduğu için <b>Uzak işleme izni ver</b> ile açık onay verin.</span><span class="en">Since inference is remote, grant explicit consent with <b>Grant remote consent</b>.</span></li>
+          </ol>
+          <div class="note"><span class="tr">İpucu: proje ayarlarında <b>Hafif model</b> alanına <span class="path">haiku</span> yazarsanız düşük eforlu incelemeler daha ucuz modelle yapılır.</span><span class="en">Tip: set <b>Light model</b> to <span class="path">haiku</span> in project settings so low-effort reviews use a cheaper model.</span></div>
+        </div>
+
+        <div class="gpanel" data-gp="clis">
+          <h3>Gemini CLI &amp; Codex CLI</h3>
+          <p><span class="tr">Node.js 20+ gerekir. Kurduktan sonra DiffMind'da <b>Yeniden algıla</b> deyip ekleyin.</span><span class="en">Requires Node.js 20+. After installing, click <b>Detect again</b> in DiffMind and add them.</span></p>
+          <ol>
+            <li><b>Gemini CLI</b> — <span class="tr">kurun ve Google hesabınızla giriş yapın:</span><span class="en">install and sign in with your Google account:</span>
+              <div class="cmd"><pre>npm install -g @google/gemini-cli</pre><button type="button" data-copy>copy</button></div>
+              <div class="cmd"><pre>gemini</pre><button type="button" data-copy>copy</button></div>
+            </li>
+            <li><b>OpenAI Codex CLI</b> — <span class="tr">kurun ve giriş yapın:</span><span class="en">install and sign in:</span>
+              <div class="cmd"><pre>npm install -g @openai/codex</pre><button type="button" data-copy>copy</button></div>
+              <div class="cmd"><pre>codex login</pre><button type="button" data-copy>copy</button></div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="gpanel" data-gp="api">
+          <h3><span class="tr">API sağlayıcıları</span><span class="en">API providers</span></h3>
+          <p><span class="tr">OpenAI, Anthropic, Google Gemini ve OpenAI uyumlu her uç nokta (OpenRouter, Azure, vLLM…).</span><span class="en">OpenAI, Anthropic, Google Gemini and any OpenAI-compatible endpoint (OpenRouter, Azure, vLLM…).</span></p>
+          <ol>
+            <li><span class="tr">Sağlayıcının konsolundan bir API anahtarı oluşturun.</span><span class="en">Create an API key in the provider's console.</span></li>
+            <li><span class="tr"><span class="path">Yapay zekâ yönetimi → API sağlayıcıları → Ekle</span>; tür, model ve anahtarı girin. Anahtar kimlik deposuna yazılır, arayüze geri dönmez.</span><span class="en"><span class="path">AI Management → API providers → Add</span>; pick the kind, model and key. The key goes to the keyring and never comes back to the UI.</span></li>
+            <li><span class="tr">Reasoning modelleri için <b>Akıl yürütme eforunu gönder</b> kutusunu işaretleyin; DiffMind eforu değişikliğe göre ayarlar.</span><span class="en">For reasoning models tick <b>Send reasoning effort</b>; DiffMind sets the effort per change.</span></li>
+          </ol>
+        </div>
+
+        <div class="gpanel" data-gp="local">
+          <h3><span class="tr">Yerel modeller (tamamen çevrimdışı)</span><span class="en">Local models (fully offline)</span></h3>
+          <p><span class="tr">Kod bilgisayarınızdan hiç çıkmaz. <b>Katı yerel mod</b> açıkken uzak sağlayıcılar engellenir.</span><span class="en">Code never leaves your computer. With <b>Strict local mode</b> on, remote providers are blocked.</span></p>
+          <ol>
+            <li><b>Ollama</b> — <span class="tr"><a class="grad" href="https://ollama.com/download">ollama.com</a> adresinden kurun ve bir kod modeli indirin:</span><span class="en">install from <a class="grad" href="https://ollama.com/download">ollama.com</a> and pull a coding model:</span>
+              <div class="cmd"><pre>ollama pull qwen2.5-coder:7b</pre><button type="button" data-copy>copy</button></div>
+              <span class="tr">DiffMind'da <span class="path">Yerel modeller → Ollama</span>, adres <span class="path">http://localhost:11434</span>.</span><span class="en">In DiffMind: <span class="path">Local models → Ollama</span>, endpoint <span class="path">http://localhost:11434</span>.</span>
+            </li>
+            <li><b>LM Studio</b> — <span class="tr">bir model yükleyin, <b>Developer → Start server</b> ile sunucuyu başlatın; DiffMind'da adres <span class="path">http://localhost:1234</span>.</span><span class="en">load a model and start the server with <b>Developer → Start server</b>; in DiffMind use <span class="path">http://localhost:1234</span>.</span></li>
+          </ol>
+        </div>
+
+        <div class="gpanel" data-gp="project">
+          <h3><span class="tr">Projeyi ekleyin, otomasyonu açın</span><span class="en">Add a project, turn on automation</span></h3>
+          <ol>
+            <li><span class="tr"><span class="path">Tüm projeler → Depoları içe aktar</span> ile depoyu seçin (yerel git klasörü de eklenebilir).</span><span class="en">Pick a repository via <span class="path">All projects → Import repositories</span> (a local git folder works too).</span></li>
+            <li><span class="tr"><b>İnceleme yapılandırması</b>: sağlayıcı, dil, proje kuralları, ek promptlar ve efor (<b>Otomatik</b> önerilir).</span><span class="en"><b>Review configuration</b>: provider, language, project rules, extra prompts and effort (<b>Auto</b> recommended).</span></li>
+            <li><span class="tr"><b>Otomasyon</b> sekmesi: etkinleştirin, yoklama aralığını (2–30 dk) ve tetikleyicileri seçin (açıldı, yeni commit, yeniden açıldı…).</span><span class="en"><b>Automation</b> tab: enable it, choose the poll interval (2–30 min) and triggers (opened, new commits, reopened…).</span></li>
+            <li><span class="tr"><b>Yayınlama</b>: varsayılan <b>Manuel</b>; bulgular onayınızı bekler. İsterseniz <b>Seçici</b> veya <b>Tam otomatik</b>e geçin.</span><span class="en"><b>Publishing</b>: <b>Manual</b> by default; findings wait for your approval. Switch to <b>Selective</b> or <b>Full auto</b> if you want.</span></li>
+            <li><span class="tr">Bir PR açın ya da mevcut bir PR'da <b>Yapay zekâ incelemesi</b>'ne basın; bulguları satır satır görün, onaylayın ve yayınlayın.</span><span class="en">Open a PR, or press <b>AI review</b> on an existing one; inspect findings line by line, approve and publish.</span></li>
+          </ol>
+          <div class="note"><span class="tr">İlk eşitlemede mevcut açık PR'lar varsayılan olarak incelenmez (yalnızca kayda alınır); sonradan açılan ya da yeni commit alan PR'lar otomatik incelenir. Bunu otomasyon ayarlarındaki <b>"İlk eşitlemede zaten açık olan istekleri incele"</b> ile değiştirebilirsiniz.</span><span class="en">On the first sync, already-open PRs are recorded but not reviewed by default; PRs opened or updated afterwards are reviewed automatically. Change this with <b>"Review requests already open at first sync"</b> in automation settings.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- USAGE -->
 <section id="usage">
   <div class="wrap">
@@ -598,6 +753,21 @@
         shotName = b.dataset.shot;
         document.querySelectorAll('.tabs button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
         updateShot();
+      });
+    });
+    document.querySelectorAll('.gnav button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.gnav button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+        document.querySelectorAll('.gpanel').forEach(function (p) { p.classList.toggle('on', p.dataset.gp === b.dataset.g); });
+      });
+    });
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var text = b.previousElementSibling.textContent;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+          b.textContent = root.dataset.lang === 'tr' ? 'kopyalandı' : 'copied';
+          setTimeout(function () { b.textContent = 'copy'; }, 1500);
+        }).catch(function () {});
       });
     });
     var io = new IntersectionObserver(function (entries) {
