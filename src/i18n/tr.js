@@ -887,4 +887,6 @@ export default {
   'Readable data was kept. A backup of the damaged file is at {path}': 'Okunabilen veriler korundu. Hasarlı dosyanın yedeği: {path}',
   'Automation status could not be loaded': 'Otomasyon durumu yüklenemedi',
   'If this mentions the database, quit DiffMind from the tray and start it again; it checks and repairs the database at startup.': 'Hata veritabanıyla ilgiliyse DiffMind\'dan tepsi menüsünden çıkıp yeniden başlatın; açılışta veritabanı kontrol edilip onarılır.',
+  'Comment "reviewed, no issues found" on clean reviews': 'Temiz incelemelerde "incelendi, sorun görülmedi" yorumu yaz',
+  'Automatic modes only: when there is nothing to post and nothing waiting for approval, the PR still gets a short reviewed comment.': 'Yalnızca otomatik modlarda: yayınlanacak ya da onay bekleyen bulgu yoksa PR\'a yine de kısa bir "incelendi" yorumu yazılır.',
 };

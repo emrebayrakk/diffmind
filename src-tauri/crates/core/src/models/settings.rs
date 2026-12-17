@@ -230,6 +230,9 @@ pub struct PublishingPolicy {
     pub allowed_severities: Vec<Severity>,
     pub max_comments: u32,
     pub publish_summary: bool,
+    /// Automatic modes: when nothing is published and nothing needs approval, post a
+    /// "reviewed, no issues found" comment so the PR shows it was reviewed.
+    pub post_clean_result: bool,
     /// Explicit acknowledgement required to activate any automatic publishing.
     pub auto_publish_acknowledged: bool,
 }
@@ -247,6 +250,7 @@ impl Default for PublishingPolicy {
             allowed_severities: vec![Severity::Critical, Severity::High],
             max_comments: 15,
             publish_summary: true,
+            post_clean_result: true,
             auto_publish_acknowledged: false,
         }
     }

@@ -526,3 +526,61 @@ async fn dynamic_effort_and_token_tracking() {
     let last = ai_calls(&ai.received_requests().await.unwrap()).pop().unwrap();
     assert!(last.contains("\"reasoning_effort\":\"high\""), "{last}");
 }
+
+fn clean_report() -> String {
+    json!({ "summary": "Değişiklik temiz.", "overallRisk": "none", "reviewedFiles": 1, "unreviewedFiles": [], "findings": [], "generalRecommendations": [], "testSuggestions": [], "limitations": [] }).to_string()
+}
+
+/// Automatic publishing with no findings: a "reviewed, no issues found" comment is posted once.
+#[tokio::test]
+async fn clean_review_posts_no_issues_comment() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, clean_report()).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let mut st = projects::get_settings(&s.db, &project.id).await.unwrap();
+    st.automation.enabled = true;
+    st.automation.triggers.review_existing_on_first_sync = true;
+    st.publishing.mode = PublishMode::FullAuto;
+    st.publishing.auto_publish_acknowledged = true;
+    projects::put_settings(&s.db, &project.id, &st).await.unwrap();
+
+    Mock::given(method("POST"))
+        .and(path("/api/v3/repos/o/r/pulls/7/reviews"))
+        .and(body_partial_json(json!({ "commit_id": "head111", "event": "COMMENT" })))
+        .and(body_string_contains("herhangi bir sorun görülmedi"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": 777, "html_url": "https://x/review/777" })))
+        .expect(1)
+        .mount(&gh)
+        .await;
+
+    scheduler::poll_project(&s, &project).await.unwrap();
+    let job = jobs::pending(&s.db, 10).await.unwrap().remove(0);
+    assert!(jobs::claim(&s.db, &job.id).await.unwrap());
+    let status = runner::process_job(&s, &job, CancellationToken::new()).await.unwrap();
+    assert_eq!(status, JobStatus::Completed);
+}
+
+/// Manual mode never posts the clean result on its own.
+#[tokio::test]
+async fn clean_review_in_manual_mode_posts_nothing() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, clean_report()).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let mut st = projects::get_settings(&s.db, &project.id).await.unwrap();
+    st.automation.enabled = true;
+    st.automation.triggers.review_existing_on_first_sync = true;
+    projects::put_settings(&s.db, &project.id, &st).await.unwrap();
+    scheduler::poll_project(&s, &project).await.unwrap();
+    let job = jobs::pending(&s.db, 10).await.unwrap().remove(0);
+    assert!(jobs::claim(&s.db, &job.id).await.unwrap());
+    runner::process_job(&s, &job, CancellationToken::new()).await.unwrap();
+    assert!(gh.received_requests().await.unwrap().iter().all(|r| r.method.as_str() == "GET"), "nothing published in manual mode");
+}

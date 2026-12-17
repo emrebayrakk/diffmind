@@ -39,7 +39,7 @@ const counts = { pending: 1, running: 1, completed: 14, failed: 0, awaitingAppro
 const defaultSettings = (id) => ({
   review: { enabled: true, profileId: null, providerId: id === 'demo-gl' ? 'demo-ollama' : null, model: null, promptId: id === 'demo-gl' ? 'builtin-dotnet' : null, intensity: 'standard', minSeverity: 'low', minConfidence: 0.6, categories: [], includedPatterns: [], excludedPatterns: ['*.Designer.cs', 'bin/', 'obj/'], additionalProviderIds: [], multiAgentEnabled: false, maxConcurrentReviews: 1, profileRules: [], language: null, projectRules: id === 'demo-gl' ? 'Use async/await, never .Result\nPublic endpoints require [Authorize]\nNo raw SQL outside repositories' : '', extraPromptIds: id === 'demo-gl' ? ['builtin-api-security'] : [], promptMode: 'combined', effort: 'auto', lightModel: null, incremental: true, useProjectMemory: true, rememberRejections: true },
   automation: { enabled: id !== 'demo-local', paused: false, pollIntervalMinutes: 5, triggers: { onOpened: true, onNewCommits: true, onReopened: true, onReadyForReview: true, onLabelAdded: false, triggerLabels: [], onTargetBranchChanged: false, reviewExistingOnFirstSync: false }, ignoreDrafts: true, ignoreBots: true, ignoredAuthors: [], ignoredLabels: [], requiredLabels: [], allowedTargetBranches: ['main', 'development'], excludedTargetBranches: [], excludedSourceBranches: [], minChangedLines: null, maxChangedLines: 5000, autoRereview: true },
-  publishing: { mode: id === 'demo-gl' ? 'selective' : 'manual', minConfidence: 0.8, critical: 'publish', high: 'publish', medium: 'require_approval', low: 'do_not_publish', informational: 'do_not_publish', allowedSeverities: ['critical', 'high'], maxComments: 15, publishSummary: true, autoPublishAcknowledged: id === 'demo-gl' },
+  publishing: { mode: id === 'demo-gl' ? 'selective' : 'manual', minConfidence: 0.8, critical: 'publish', high: 'publish', medium: 'require_approval', low: 'do_not_publish', informational: 'do_not_publish', allowedSeverities: ['critical', 'high'], maxComments: 15, publishSummary: true, postCleanResult: true, autoPublishAcknowledged: id === 'demo-gl' },
 });
 
 const demoMemory = (id) => ({
@@ -53,7 +53,7 @@ const demoLang = new URLSearchParams(window.location.search).get('lang');
 let settings = { ...fixture.settings, automationPaused: false, ...(demoLang ? { language: demoLang } : {}) };
 
 const handlers = {
-  get_app_info: () => ({ version: '0.2.1', dataDir: 'C:/Users/you/AppData/Roaming/com.diffmind.desktop', logDir: 'C:/Users/you/AppData/Local/com.diffmind.desktop/logs', platform: 'windows' }),
+  get_app_info: () => ({ version: '0.2.2', dataDir: 'C:/Users/you/AppData/Roaming/com.diffmind.desktop', logDir: 'C:/Users/you/AppData/Local/com.diffmind.desktop/logs', platform: 'windows' }),
   get_settings: () => settings,
   update_settings: ({ settings: s }) => (settings = { ...s, remoteConsents: settings.remoteConsents }),
   grant_remote_consent: () => settings,

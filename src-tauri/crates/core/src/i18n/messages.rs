@@ -215,6 +215,7 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("Running AI review", "Yapay zekâ incelemesi çalışıyor"),
     ("{} validated findings", "{0} doğrulanmış bulgu"),
     ("Auto-publishing {} findings", "{0} bulgu otomatik yayınlanıyor"),
+    ("Posted a clean review result", "Sorun bulunmadığına dair inceleme sonucu yayınlandı"),
     ("Published {} comments ({} failed, {} duplicates skipped)", "{0} yorum yayınlandı ({1} başarısız, {2} tekrar atlandı)"),
     ("Publishing failed: {}", "Yayınlama başarısız: {0}"),
     ("Skipped: {}", "Atlandı: {0}"),

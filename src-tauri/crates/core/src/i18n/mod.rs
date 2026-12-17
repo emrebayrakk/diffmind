@@ -59,6 +59,8 @@ pub struct CommentLabels {
     pub partial_review: &'static str,
     pub reviewed_commit: &'static str,
     pub models: &'static str,
+    pub clean: &'static str,
+    pub clean_with_notes: &'static str,
 }
 
 pub fn labels(lang: Lang) -> CommentLabels {
@@ -76,6 +78,8 @@ pub fn labels(lang: Lang) -> CommentLabels {
             partial_review: "Kısmi inceleme — {n} dosya analiz edilmedi.",
             reviewed_commit: "İncelenen commit",
             models: "modeller",
+            clean: "✅ **İncelendi — herhangi bir sorun görülmedi.**",
+            clean_with_notes: "✅ **İncelendi — yayınlama eşiğinin üzerinde bir sorun görülmedi.** {n} düşük öncelikli not DiffMind'da tutuldu.",
         },
         Lang::En => CommentLabels {
             impact: "Impact",
@@ -90,6 +94,8 @@ pub fn labels(lang: Lang) -> CommentLabels {
             partial_review: "Partial review — {n} file(s) were not analyzed.",
             reviewed_commit: "Reviewed commit",
             models: "models",
+            clean: "✅ **Reviewed — no issues found.**",
+            clean_with_notes: "✅ **Reviewed — no issues above the publishing threshold.** {n} low-priority note(s) were kept in DiffMind.",
         },
     }
 }

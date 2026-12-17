@@ -1,6 +1,6 @@
 [package]
 name = "diffmind-core"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "DiffMind core: diff engine, hosting adapters, AI providers, review & automation engines"
 license = "MIT"

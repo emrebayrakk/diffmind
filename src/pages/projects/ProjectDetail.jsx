@@ -299,6 +299,7 @@ function PublishingTab({ s, set, isLocal }) {
             </div>
           )}
           <Switch label={t('Publish a review summary comment')} checked={p.publishSummary} onChange={(v) => upd({ publishSummary: v })} />
+          <Switch label={t('Comment "reviewed, no issues found" on clean reviews')} description={t('Automatic modes only: when there is nothing to post and nothing waiting for approval, the PR still gets a short reviewed comment.')} checked={p.postCleanResult ?? true} onChange={(v) => upd({ postCleanResult: v })} />
         </div>
       </Card>
       <Card>

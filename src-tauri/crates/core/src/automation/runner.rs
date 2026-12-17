@@ -393,7 +393,8 @@ pub async fn process_job(s: &Services, job: &AutomationJob, cancel: Cancellation
             AutoDecision::Skip(_) => {}
         }
     }
-    if !auto_ids.is_empty() {
+    let had_auto = !auto_ids.is_empty();
+    if had_auto {
         stage(s, job, JobStatus::Publishing, &format!("Auto-publishing {} findings", auto_ids.len())).await?;
         let hosting = p.hosting.clone().unwrap();
         match publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: auto_ids, include_summary: policy.publish_summary, automatic: true, comment_template: p.cfg.comment_format.clone(), lang: p.cfg.lang }).await {
@@ -402,6 +403,15 @@ pub async fn process_job(s: &Services, job: &AutomationJob, cancel: Cancellation
                 jobs::log(&s.db, &job.id, "error", &format!("Publishing failed: {e}")).await?;
                 needs_approval += 1;
             }
+        }
+    }
+    // Clean result: tell the PR it was reviewed even though there was nothing to post.
+    let auto_mode = policy.mode != PublishMode::Manual && policy.auto_publish_acknowledged;
+    if auto_mode && policy.post_clean_result && !had_auto && needs_approval == 0 && !outcome.partial {
+        let hosting = p.hosting.clone().unwrap();
+        match publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![], include_summary: true, automatic: true, comment_template: p.cfg.comment_format.clone(), lang: p.cfg.lang }).await {
+            Ok(_) => jobs::log(&s.db, &job.id, "info", "Posted a clean review result").await?,
+            Err(e) => jobs::log(&s.db, &job.id, "warn", &format!("Publishing failed: {e}")).await?,
         }
     }
     let final_status = if needs_approval > 0 {

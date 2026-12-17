@@ -1,6 +1,6 @@
 [package]
 name = "diffmind"
-version = "0.2.1"
+version = "0.2.2"
 description = "DiffMind — local AI-powered GitHub & GitLab code review"
 authors = ["DiffMind contributors"]
 license = "MIT"

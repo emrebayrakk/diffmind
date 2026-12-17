@@ -76,9 +76,18 @@ pub struct PublishOptions {
     pub lang: crate::i18n::Lang,
 }
 
-fn summary_body(exec: &ReviewExecution, findings: &[&Finding], lang: crate::i18n::Lang) -> String {
+fn summary_body(exec: &ReviewExecution, findings: &[&Finding], posted: usize, lang: crate::i18n::Lang) -> String {
     let l = crate::i18n::labels(lang);
     let mut s = format!("### 🧠 {}\n\n", l.summary_title);
+    // Nothing posted inline: say explicitly that the change was reviewed.
+    if posted == 0 && exec.files.iter().any(|f| f.analyzed) {
+        if findings.is_empty() {
+            s.push_str(l.clean);
+        } else {
+            s.push_str(&l.clean_with_notes.replace("{n}", &findings.len().to_string()));
+        }
+        s.push_str("\n\n");
+    }
     if let Some(sum) = &exec.summary {
         s.push_str(sum.trim());
         s.push_str("\n\n");
@@ -147,7 +156,7 @@ pub async fn publish(db: &Db, hosting: &SharedHosting, project: &Project, execut
         head_sha: head_sha.clone(),
         base_sha: exec.base_sha.clone(),
         start_sha: exec.start_sha.clone(),
-        summary: include_summary.then(|| summary_body(&exec, &kept, opts.lang)),
+        summary: include_summary.then(|| summary_body(&exec, &kept, inline.len() + general.len(), opts.lang)),
         inline,
         general,
     };
