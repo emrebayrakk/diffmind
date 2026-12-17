@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LayoutDashboard, GitPullRequest, Bug, Send, Zap, CircleCheck, Circle, ArrowRight, Activity, AlertTriangle } from 'lucide-react';
 import { api, onEvent, EVENTS } from '@/services/api';
 import { useApp } from '@/stores/appStore';
-import { Card, CardHeader, PageHeader, Skeleton, Stat, EmptyState, Button } from '@/components/common/ui';
+import { Card, CardHeader, Skeleton, Stat, EmptyState, Button } from '@/components/common/ui';
 import { StatusBadge, PlatformBadge, SEVERITY_DOT } from '@/components/common/domain';
 import { timeAgo, labelize, cn } from '@/utils/format';
 import { t } from '@/i18n';
@@ -54,7 +54,24 @@ export function Dashboard() {
   const maxDaily = Math.max(1, ...(stats?.recentDaily || []).map(([, n]) => n));
   return (
     <div>
-      <PageHeader icon={LayoutDashboard} title={t('Overview')} description={t('Local review activity across all your projects')} />
+      <div className="px-6 pt-6">
+        <div className="surface relative overflow-hidden px-6 py-6">
+          <div className="accent-grad pointer-events-none absolute -right-24 -top-24 size-72 rounded-full opacity-[0.12] blur-3xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-faint">{t('Overview')}</div>
+              <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-fg">
+                <span className="text-grad">DiffMind</span> · {t('Local review activity across all your projects')}
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-[13px] text-faint">{t('Everything runs on this computer. Credentials stay in your OS credential store.')}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link to="/projects"><Button>{t('Import repositories')}</Button></Link>
+              <Link to="/requests?platform=github"><Button variant="primary">{t('Browse requests')}</Button></Link>
+            </div>
+          </div>
+        </div>
+      </div>
       <div className="space-y-5 p-6">
         <SetupChecklist connections={connections} providers={providers} projects={projects} />
         <div className="grid grid-cols-4 gap-3">

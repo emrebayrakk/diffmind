@@ -5,15 +5,18 @@
 
 /* Design tokens. Dark is the default theme; .light overrides. */
 :root {
-  --bg: #0b0d14;
-  --bg-elev: #11141e;
-  --panel: #151926;
-  --panel-2: #1b2031;
-  --border: #252b3f;
-  --border-strong: #343c57;
-  --text: #e6e9f2;
-  --text-dim: #9aa3bd;
-  --text-faint: #6b7493;
+  --radius: 10px;
+  --glow: radial-gradient(1200px 500px at 85% -10%, rgba(75, 140, 255, 0.10), transparent 60%), radial-gradient(900px 420px at 10% -20%, rgba(124, 242, 196, 0.07), transparent 60%);
+  --accent-grad: linear-gradient(135deg, #7cf2c4 0%, #4b8cff 100%);
+  --bg: #090b11;
+  --bg-elev: #0e1118;
+  --panel: #12151f;
+  --panel-2: #191d2a;
+  --border: #222839;
+  --border-strong: #2f3650;
+  --text: #e8ebf3;
+  --text-dim: #a1a9c0;
+  --text-faint: #6c7592;
   --accent: #7cf2c4;
   --accent-2: #4b8cff;
   --accent-ink: #05261b;
@@ -31,7 +34,9 @@
 }
 
 .light {
-  --bg: #f6f7fb;
+  --glow: radial-gradient(1200px 500px at 85% -10%, rgba(47, 111, 240, 0.08), transparent 60%), radial-gradient(900px 420px at 10% -20%, rgba(15, 159, 110, 0.06), transparent 60%);
+  --accent-grad: linear-gradient(135deg, #12b981 0%, #2f6ff0 100%);
+  --bg: #f4f6fa;
   --bg-elev: #ffffff;
   --panel: #ffffff;
   --panel-2: #f1f3f9;
@@ -72,6 +77,7 @@
   --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   --shadow-pop: var(--shadow);
+  --radius-card: var(--radius);
 }
 
 html, body, #root {
@@ -80,7 +86,7 @@ html, body, #root {
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--glow), var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -140,4 +146,44 @@ body {
   transform: translateX(-100%);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 6%, transparent), transparent);
   animation: shimmer 1.4s infinite;
+}
+
+/* ── Modern surface helpers ─────────────────────────────────────────── */
+.surface {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, white 3%), var(--panel));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 0 color-mix(in srgb, white 4%, transparent) inset, 0 8px 24px -16px rgba(0, 0, 0, 0.45);
+}
+.light .surface {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -18px rgba(16, 24, 40, 0.18);
+}
+.surface-hover {
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.surface-hover:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.glass {
+  background: color-mix(in srgb, var(--bg-elev) 78%, transparent);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+.accent-grad { background: var(--accent-grad); }
+.text-grad {
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ring-accent { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-2) 55%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent-2) 14%, transparent); }
+.nav-active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent-grad);
 }

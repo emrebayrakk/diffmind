@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
+import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
 import { Toaster } from '@/components/common/Toaster';
 import { useApp, toast } from '@/stores/appStore';
@@ -12,6 +13,12 @@ const SHORTCUTS = { 1: '/', 2: '/projects', 3: '/requests?platform=github', 4: '
 
 export function AppLayout() {
   const [palette, setPalette] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('diffmind-sidebar') === 'collapsed');
+  const toggleSidebar = () =>
+    setCollapsed((c) => {
+      localStorage.setItem('diffmind-sidebar', c ? 'expanded' : 'collapsed');
+      return !c;
+    });
   const location = useLocation();
   const navigate = useNavigate();
   const refreshSettings = useApp((s) => s.refreshSettings);
@@ -21,6 +28,9 @@ export function AppLayout() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPalette((p) => !p);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleSidebar();
       } else if ((e.ctrlKey || e.metaKey) && SHORTCUTS[e.key]) {
         e.preventDefault();
         navigate(SHORTCUTS[e.key]);
@@ -42,9 +52,10 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full">
-      <Sidebar onOpenPalette={() => setPalette(true)} />
-      <main className="min-w-0 flex-1 overflow-hidden bg-bg">
-        <motion.div key={location.pathname} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }} className="h-full overflow-y-auto">
+      <Sidebar collapsed={collapsed} />
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar onOpenPalette={() => setPalette(true)} collapsed={collapsed} onToggleSidebar={toggleSidebar} />
+        <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </motion.div>
       </main>

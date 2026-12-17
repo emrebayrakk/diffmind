@@ -1,0 +1,1005 @@
+{
+ "settings": {
+  "language": "tr",
+  "theme": "dark",
+  "privacyMode": "standard",
+  "automationPaused": false,
+  "globalMaxConcurrent": 2,
+  "runInBackground": true,
+  "launchAtStartup": false,
+  "defaultPollIntervalMinutes": 5,
+  "cacheSourceCode": true,
+  "logPrompts": false,
+  "remoteConsents": [
+   "3aa496b1-e3dd-4082-888f-9d06229165a4"
+  ],
+  "maxChunksPerReview": 8,
+  "onboardingCompleted": false
+ },
+ "projects": [
+  {
+   "id": "92e9812f-ed2b-4504-817b-66de908733d6",
+   "platform": "github",
+   "connectionId": "ab94a010-75cb-451c-aff0-e8df149e3288",
+   "remoteId": "1500724468",
+   "name": "diffmind",
+   "namespace": "emrebayrakk",
+   "defaultBranch": "main",
+   "webUrl": "https://github.com/emrebayrakk/diffmind",
+   "description": "Local-first AI code review desktop app for GitHub PRs and GitLab MRs (Tauri 2 + Rust + React). Claude Code, Gemini, Codex, OpenAI, Anthropic, Ollama, LM Studio.",
+   "languages": [
+    "Rust",
+    "JavaScript",
+    "CSS",
+    "HTML"
+   ],
+   "visibility": "public",
+   "favorite": false,
+   "localPath": null,
+   "createdAt": "2026-12-17T13:49:29.710595400+00:00",
+   "lastSyncedAt": "2026-12-17T17:08:45.321006200+00:00"
+  }
+ ],
+ "connections": [
+  {
+   "id": "ab94a010-75cb-451c-aff0-e8df149e3288",
+   "platform": "github",
+   "name": "Github",
+   "baseUrl": "https://github.com",
+   "username": "emrebayrakk",
+   "status": "connected",
+   "hasCredential": true,
+   "createdAt": "2026-12-17T13:48:57.575657500+00:00",
+   "updatedAt": "2026-12-17T13:49:00.351759100+00:00"
+  }
+ ],
+ "providers": [
+  {
+   "id": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+   "name": "Claude Code",
+   "kind": "claude_code",
+   "endpoint": null,
+   "model": "sonnet",
+   "options": {
+    "temperature": null,
+    "maxOutputTokens": null,
+    "timeoutSecs": 600,
+    "contextWindow": null,
+    "customHeaders": [],
+    "executablePath": "claude",
+    "generic": null
+   },
+   "enabled": true,
+   "isDefault": true,
+   "hasCredential": false,
+   "locality": "remote",
+   "createdAt": "2026-12-17T13:43:30.334961700+00:00",
+   "updatedAt": "2026-12-17T13:43:30.334961700+00:00"
+  }
+ ],
+ "executions": [
+  {
+   "execution": {
+    "id": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+    "jobId": null,
+    "projectId": "92e9812f-ed2b-4504-817b-66de908733d6",
+    "projectName": "diffmind",
+    "requestNumber": 1,
+    "requestTitle": "Test: sipariş servisi (DiffMind AI inceleme denemesi)",
+    "source": "manual",
+    "providerIds": [
+     "3aa496b1-e3dd-4082-888f-9d06229165a4"
+    ],
+    "models": [
+     "Claude Code · sonnet"
+    ],
+    "promptId": "builtin-general",
+    "promptVersion": 1,
+    "profileId": null,
+    "status": "completed",
+    "summary": "Bu değişiklik, kasıtlı olarak hata içerdiği belirtilen bir demo dosyası ekliyor. Dosyada SQL enjeksiyonu, eksik await, döngüde sınır hatası, koşulda atama ve yetkilendirme eksikliği gibi birçok ciddi kusur var. PR açıklamasına göre birleştirilmeyecek, ancak birleştirilirse üretimde güvenlik ve doğruluk sorunlarına yol açar.",
+    "overallRisk": "critical",
+    "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+    "baseSha": "22081d9bba4d2cc2518d78e08bb0011663889d69",
+    "startSha": "22081d9bba4d2cc2518d78e08bb0011663889d69",
+    "files": [
+     {
+      "path": "examples/review-demo/orderService.js",
+      "analyzed": true,
+      "excluded": false,
+      "reason": null,
+      "additions": 32,
+      "deletions": 0
+     }
+    ],
+    "limitations": [
+     "Claude Code: ./db modülünün gerçek dönüş tipi (dizi mi nesne mi) görünmediği için sorgu sonucu varsayımları kesin doğrulanamadı.",
+     "Claude Code: Yalnızca tek bir demo dosyası incelendi; çağıran kodlar görülemedi."
+    ],
+    "generalRecommendations": [
+     "Parametreli sorgular ve girdi doğrulamayı tüm veri erişim katmanında zorunlu kılın.",
+     "ESLint kuralları (no-cond-assign, require-await, no-floating-promises benzeri) ile bu tür hataları CI'da yakalayın.",
+     "Yetkilendirme kontrollerini servis katmanında merkezi hale getirin."
+    ],
+    "testSuggestions": [
+     "findUserByName için enjeksiyon payload'ları (örn. \"' OR '1'='1\") içeren test ekleyin.",
+     "getOrderTotal için boş, tek ve çok kalemli sipariş ile bulunamayan sipariş testleri yazın.",
+     "applyDiscount için premium ve premium olmayan kullanıcı testleri ekleyin, kullanıcı nesnesinin değişmediğini doğrulayın.",
+     "cancelOrder için başka kullanıcıya ait sipariş iptal denemesinin reddedildiğini test edin."
+    ],
+    "agentReports": [
+     {
+      "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+      "providerName": "Claude Code",
+      "model": "sonnet",
+      "ok": true,
+      "findingCount": 5,
+      "discardedCount": 0,
+      "summary": "Bu değişiklik, kasıtlı olarak hata içerdiği belirtilen bir demo dosyası ekliyor. Dosyada SQL enjeksiyonu, eksik await, döngüde sınır hatası, koşulda atama ve yetkilendirme eksikliği gibi birçok ciddi kusur var. PR açıklamasına göre birleştirilmeyecek, ancak birleştirilirse üretimde güvenlik ve doğruluk sorunlarına yol açar.",
+      "error": null,
+      "durationMs": 17630
+     }
+    ],
+    "error": null,
+    "startedAt": "2026-12-17T13:51:05.308682+00:00",
+    "completedAt": "2026-12-17T13:51:22.940936400+00:00",
+    "findingCount": 5
+   },
+   "findings": [
+    {
+     "id": "6df76940-4771-47fc-a3b0-a121ad10ef51",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "externalId": "finding-001",
+     "severity": "critical",
+     "category": "security",
+     "title": "findUserByName içinde SQL enjeksiyonu",
+     "description": "Kullanıcıdan gelen 'name' değeri string birleştirme ile doğrudan SQL sorgusuna ekleniyor. Saldırgan sorguyu değiştirebilir.",
+     "filePath": "examples/review-demo/orderService.js",
+     "side": "new",
+     "startLine": 6,
+     "endLine": 7,
+     "evidence": "const sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";\n  return db.query(sql);",
+     "evidenceVerified": true,
+     "impact": "Veri sızıntısı, veri değiştirme veya silme ve kimlik doğrulama atlatma mümkün olur.",
+     "recommendation": "Parametreli sorgu kullanın: db.query('SELECT * FROM users WHERE name = ?', [name]).",
+     "confidence": 0.98,
+     "actionable": true,
+     "status": "published",
+     "mapping": {
+      "path": "examples/review-demo/orderService.js",
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "side": "new",
+      "line": 7,
+      "startLine": 6,
+      "oldLine": null,
+      "newLine": 7,
+      "lineKind": "add"
+     },
+     "unmappedReason": null,
+     "sources": [
+      {
+       "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+       "providerName": "Claude Code",
+       "model": "sonnet",
+       "confidence": 0.98
+      }
+     ],
+     "commentBody": null,
+     "fingerprint": "b3365746a84d011152cebbfae6b448858c2fe31aa35964365c71008d18058c37",
+     "carriedOver": false,
+     "createdAt": "2026-12-17T13:51:22.940572300+00:00",
+     "updatedAt": "2026-12-17T13:52:50.230583100+00:00"
+    },
+    {
+     "id": "3b33d31d-1017-4fe0-8b45-4dba9c200e31",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "externalId": "finding-002",
+     "severity": "high",
+     "category": "bug",
+     "title": "getOrderTotal içinde eksik await",
+     "description": "db.query asenkron olmasına rağmen await edilmeden kullanılıyor. 'order' bir Promise olur ve order.items undefined olduğundan TypeError fırlatılır. Diğer fonksiyonlarda await kullanılması tutarsızlığı da gösteriyor.",
+     "filePath": "examples/review-demo/orderService.js",
+     "side": "new",
+     "startLine": 11,
+     "endLine": 13,
+     "evidence": "const order = db.query('SELECT * FROM orders WHERE id = ?', [orderId]);\n  ...\n  for (let i = 0; i <= order.items.length; i++) {",
+     "evidenceVerified": true,
+     "impact": "Fonksiyon her çağrıda çöker; sipariş toplamı hesaplanamaz.",
+     "recommendation": "'const order = await db.query(...)' kullanın ve siparişin bulunamama durumunu kontrol edin.",
+     "confidence": 0.9,
+     "actionable": true,
+     "status": "published",
+     "mapping": {
+      "path": "examples/review-demo/orderService.js",
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "side": "new",
+      "line": 13,
+      "startLine": 11,
+      "oldLine": null,
+      "newLine": 13,
+      "lineKind": "add"
+     },
+     "unmappedReason": null,
+     "sources": [
+      {
+       "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+       "providerName": "Claude Code",
+       "model": "sonnet",
+       "confidence": 0.9
+      }
+     ],
+     "commentBody": null,
+     "fingerprint": "c2d2768ed97797ecb73af4735ebd29afde7c2a1190c1e620c0d31f080e52502e",
+     "carriedOver": false,
+     "createdAt": "2026-12-17T13:51:22.940600400+00:00",
+     "updatedAt": "2026-12-17T13:52:50.231114400+00:00"
+    },
+    {
+     "id": "aaa5c167-1572-410b-b377-c0379e764d91",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "externalId": "finding-003",
+     "severity": "high",
+     "category": "bug",
+     "title": "Döngüde off-by-one hatası",
+     "description": "Döngü koşulu '<=' olduğu için son iterasyonda order.items[order.items.length] undefined olur ve .price erişimi TypeError fırlatır.",
+     "filePath": "examples/review-demo/orderService.js",
+     "side": "new",
+     "startLine": 13,
+     "endLine": 15,
+     "evidence": "for (let i = 0; i <= order.items.length; i++) {\n    total += order.items[i].price * order.items[i].quantity;",
+     "evidenceVerified": true,
+     "impact": "Toplam hesaplama her zaman istisna ile sonuçlanır.",
+     "recommendation": "Koşulu 'i < order.items.length' yapın veya for...of / reduce kullanın.",
+     "confidence": 0.97,
+     "actionable": true,
+     "status": "published",
+     "mapping": {
+      "path": "examples/review-demo/orderService.js",
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "side": "new",
+      "line": 15,
+      "startLine": 13,
+      "oldLine": null,
+      "newLine": 15,
+      "lineKind": "add"
+     },
+     "unmappedReason": null,
+     "sources": [
+      {
+       "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+       "providerName": "Claude Code",
+       "model": "sonnet",
+       "confidence": 0.97
+      }
+     ],
+     "commentBody": null,
+     "fingerprint": "1006970b87b03fe4a9985db7ca107609b38247a39c49ad2e36f44442db6ff248",
+     "carriedOver": false,
+     "createdAt": "2026-12-17T13:51:22.940615+00:00",
+     "updatedAt": "2026-12-17T13:52:50.231279700+00:00"
+    },
+    {
+     "id": "245ca19f-abc6-403c-ac46-33755647ec58",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "externalId": "finding-004",
+     "severity": "high",
+     "category": "business_logic",
+     "title": "applyDiscount içinde koşulda atama",
+     "description": "'user.isPremium = true' karşılaştırma değil atamadır. Koşul her zaman doğrudur, tüm kullanıcılara %20 indirim uygulanır ve kullanıcı nesnesi premium olarak değiştirilir.",
+     "filePath": "examples/review-demo/orderService.js",
+     "side": "new",
+     "startLine": 20,
+     "endLine": 22,
+     "evidence": "if (user.isPremium = true) {\n    return total * 0.8;",
+     "evidenceVerified": true,
+     "impact": "Gelir kaybı ve kullanıcı verisinin yanlışlıkla bozulması.",
+     "recommendation": "'if (user.isPremium)' kullanın; ondalık hesaplamalar için para birimi hassasiyetini de gözden geçirin.",
+     "confidence": 0.98,
+     "actionable": true,
+     "status": "published",
+     "mapping": {
+      "path": "examples/review-demo/orderService.js",
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "side": "new",
+      "line": 22,
+      "startLine": 20,
+      "oldLine": null,
+      "newLine": 22,
+      "lineKind": "add"
+     },
+     "unmappedReason": null,
+     "sources": [
+      {
+       "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+       "providerName": "Claude Code",
+       "model": "sonnet",
+       "confidence": 0.98
+      }
+     ],
+     "commentBody": null,
+     "fingerprint": "e6c723442212b78b3d229dcc9d23957e2a0030199d0978b373f8b87e7aacf1b4",
+     "carriedOver": false,
+     "createdAt": "2026-12-17T13:51:22.940626200+00:00",
+     "updatedAt": "2026-12-17T13:52:50.231417900+00:00"
+    },
+    {
+     "id": "86ff176b-85a9-4048-a816-bf90abd90607",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "externalId": "finding-005",
+     "severity": "critical",
+     "category": "security",
+     "title": "cancelOrder içinde yetkilendirme kontrolü yok",
+     "description": "currentUser parametresi alınıyor ancak hiç kullanılmıyor. Siparişin sahibi doğrulanmadan silme yapılıyor (IDOR). Ayrıca sipariş bulunamazsa order.userId erişimi hata verebilir, sorgu sonucu dizi dönerse undefined olur ve silme ile okuma bir işlemde (transaction) yapılmadığından yarış durumu oluşur.",
+     "filePath": "examples/review-demo/orderService.js",
+     "side": "new",
+     "startLine": 26,
+     "endLine": 29,
+     "evidence": "const order = await db.query('SELECT * FROM orders WHERE id = ?', [orderId]);\n  await db.query('DELETE FROM orders WHERE id = ?', [orderId]);\n  return { cancelled: true, owner: order.userId };",
+     "evidenceVerified": true,
+     "impact": "Herhangi bir kullanıcı başkalarının siparişlerini silebilir; ayrıca fiziksel silme denetim izini yok eder.",
+     "recommendation": "Siparişin varlığını ve order.userId === currentUser.id (veya yönetici yetkisi) koşulunu doğrulayın; silme yerine durum güncellemesi (soft cancel) ve tek transaction ya da 'DELETE ... WHERE id = ? AND user_id = ?' kullanın.",
+     "confidence": 0.93,
+     "actionable": true,
+     "status": "published",
+     "mapping": {
+      "path": "examples/review-demo/orderService.js",
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "side": "new",
+      "line": 29,
+      "startLine": 26,
+      "oldLine": null,
+      "newLine": 29,
+      "lineKind": "add"
+     },
+     "unmappedReason": null,
+     "sources": [
+      {
+       "providerId": "3aa496b1-e3dd-4082-888f-9d06229165a4",
+       "providerName": "Claude Code",
+       "model": "sonnet",
+       "confidence": 0.93
+      }
+     ],
+     "commentBody": null,
+     "fingerprint": "b156a121c5d1d5efcc7a2b5a01eb96e0086348eb6993127726f171521becac1d",
+     "carriedOver": false,
+     "createdAt": "2026-12-17T13:51:22.940638800+00:00",
+     "updatedAt": "2026-12-17T13:52:50.230909200+00:00"
+    }
+   ],
+   "diff": {
+    "files": [
+     {
+      "oldPath": null,
+      "newPath": "examples/review-demo/orderService.js",
+      "status": "added",
+      "isBinary": false,
+      "patchMissing": false,
+      "hunks": [
+       {
+        "oldStart": 0,
+        "oldLines": 0,
+        "newStart": 1,
+        "newLines": 32,
+        "header": "",
+        "lines": [
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 1,
+          "content": "// Demo service used to test DiffMind's AI review on a pull request.",
+          "position": 1,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 2,
+          "content": "// It intentionally contains defects; do not use this code.",
+          "position": 2,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 3,
+          "content": "const db = require('./db');",
+          "position": 3,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 4,
+          "content": "",
+          "position": 4,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 5,
+          "content": "async function findUserByName(name) {",
+          "position": 5,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 6,
+          "content": "  const sql = \"SELECT * FROM users WHERE name = '\" + name + \"'\";",
+          "position": 6,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 7,
+          "content": "  return db.query(sql);",
+          "position": 7,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 8,
+          "content": "}",
+          "position": 8,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 9,
+          "content": "",
+          "position": 9,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 10,
+          "content": "async function getOrderTotal(orderId) {",
+          "position": 10,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 11,
+          "content": "  const order = db.query('SELECT * FROM orders WHERE id = ?', [orderId]);",
+          "position": 11,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 12,
+          "content": "  let total = 0;",
+          "position": 12,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 13,
+          "content": "  for (let i = 0; i <= order.items.length; i++) {",
+          "position": 13,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 14,
+          "content": "    total += order.items[i].price * order.items[i].quantity;",
+          "position": 14,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 15,
+          "content": "  }",
+          "position": 15,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 16,
+          "content": "  return total;",
+          "position": 16,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 17,
+          "content": "}",
+          "position": 17,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 18,
+          "content": "",
+          "position": 18,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 19,
+          "content": "async function applyDiscount(user, total) {",
+          "position": 19,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 20,
+          "content": "  if (user.isPremium = true) {",
+          "position": 20,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 21,
+          "content": "    return total * 0.8;",
+          "position": 21,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 22,
+          "content": "  }",
+          "position": 22,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 23,
+          "content": "  return total;",
+          "position": 23,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 24,
+          "content": "}",
+          "position": 24,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 25,
+          "content": "",
+          "position": 25,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 26,
+          "content": "async function cancelOrder(orderId, currentUser) {",
+          "position": 26,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 27,
+          "content": "  const order = await db.query('SELECT * FROM orders WHERE id = ?', [orderId]);",
+          "position": 27,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 28,
+          "content": "  await db.query('DELETE FROM orders WHERE id = ?', [orderId]);",
+          "position": 28,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 29,
+          "content": "  return { cancelled: true, owner: order.userId };",
+          "position": 29,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 30,
+          "content": "}",
+          "position": 30,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 31,
+          "content": "",
+          "position": 31,
+          "noNewline": false
+         },
+         {
+          "kind": "add",
+          "oldLine": null,
+          "newLine": 32,
+          "content": "module.exports = { findUserByName, getOrderTotal, applyDiscount, cancelOrder };",
+          "position": 32,
+          "noNewline": false
+         }
+        ]
+       }
+      ],
+      "additions": 32,
+      "deletions": 0,
+      "warnings": []
+     }
+    ]
+   },
+   "published": [
+    {
+     "id": "8bcdd791-f84c-4edf-be46-cb42a6119a4a",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": null,
+     "kind": "summary",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.230153700+00:00"
+    },
+    {
+     "id": "e8b685a8-2213-4a5a-8915-f704db8221f1",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": "6df76940-4771-47fc-a3b0-a121ad10ef51",
+     "kind": "inline",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.230365700+00:00"
+    },
+    {
+     "id": "d87ca44c-fd03-4afd-96fc-3b748f781f95",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": "86ff176b-85a9-4048-a816-bf90abd90607",
+     "kind": "inline",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.230775800+00:00"
+    },
+    {
+     "id": "f64161bf-3156-46dd-bc69-0a0a40d734f8",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": "3b33d31d-1017-4fe0-8b45-4dba9c200e31",
+     "kind": "inline",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.231017+00:00"
+    },
+    {
+     "id": "c38c5f90-e06d-4a2d-a668-ef7516cf4a7a",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": "aaa5c167-1572-410b-b377-c0379e764d91",
+     "kind": "inline",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.231209100+00:00"
+    },
+    {
+     "id": "2384d3ae-38d7-457a-9df8-d87c83b20d2b",
+     "executionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c",
+     "findingId": "245ca19f-abc6-403c-ac46-33755647ec58",
+     "kind": "inline",
+     "remoteId": "6392620033",
+     "url": "https://github.com/emrebayrakk/diffmind/pull/1#pullrequestreview-6392620033",
+     "status": "published",
+     "error": null,
+     "automatic": false,
+     "headSha": "3987ed84e8f4cc4734c7ee2d7d7dc5f93fe67b91",
+     "createdAt": "2026-12-17T13:52:50.231324300+00:00"
+    }
+   ]
+  }
+ ],
+ "requests": [
+  {
+   "id": "92b9f864-ea1a-4296-ae93-58068ad1d8de",
+   "projectId": "92e9812f-ed2b-4504-817b-66de908733d6",
+   "request": {
+    "remoteId": "5887760461",
+    "number": 1,
+    "title": "Test: sipariş servisi (DiffMind AI inceleme denemesi)",
+    "description": "DiffMind'ın yapay zekâ incelemesini denemek için açılmış test PR'ı. Kod bilerek hatalar içeriyor; birleştirilmeyecek.",
+    "author": "emrebayrakk",
+    "authorIsBot": false,
+    "assignees": [],
+    "reviewers": [],
+    "state": "open",
+    "draft": false,
+    "sourceBranch": "test/ai-review-demo",
+    "targetBranch": "main",
+    "baseSha": "77fb46247004b7a7e6bad428d840a6668e84da04",
+    "startSha": "77fb46247004b7a7e6bad428d840a6668e84da04",
+    "headSha": "5bd17a448e9c1a9fcf31ab09db1c748fd6368e00",
+    "commitCount": null,
+    "changedFiles": null,
+    "additions": null,
+    "deletions": null,
+    "labels": [],
+    "milestone": null,
+    "webUrl": "https://github.com/emrebayrakk/diffmind/pull/1",
+    "createdAt": "2026-12-17T13:42:40Z",
+    "updatedAt": "2026-12-17T17:04:51Z",
+    "mergedAt": null
+   },
+   "syncedAt": "2026-12-17T17:08:45.318540400+00:00",
+   "lastReviewStatus": "completed",
+   "lastReviewedSha": "5bd17a448e9c1a9fcf31ab09db1c748fd6368e00",
+   "lastExecutionId": "e07460d0-a4c2-4e5e-a33a-47cbea6f475c"
+  }
+ ],
+ "prompts": [
+  {
+   "id": "builtin-dotnet",
+   "name": ".NET Backend Review",
+   "description": "C#/.NET services: async, DI lifetimes, disposal, exceptions, EF Core.",
+   "content": "This is a .NET backend. Pay special attention to: async/await misuse (async void, .Result/.Wait() deadlocks, missing ConfigureAwait where relevant, un-awaited tasks), IDisposable/IAsyncDisposable handling, DI lifetime mismatches (scoped services captured by singletons), exception handling that swallows errors, nullable reference warnings that hide real null risks, thread-safety of static state, and correct CancellationToken propagation.",
+   "languageFilters": [
+    "csharp"
+   ],
+   "categories": [
+    "bug",
+    "security",
+    "reliability",
+    "database",
+    "performance"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.063836+00:00",
+   "updatedAt": "2026-12-17T12:41:57.063836+00:00"
+  },
+  {
+   "id": "builtin-api-security",
+   "name": "API Security Review",
+   "description": "OWASP API Top 10 oriented security review.",
+   "content": "Perform a security-focused review oriented on the OWASP API Security Top 10: broken object-level and function-level authorization, broken authentication, excessive data exposure, mass assignment, lack of rate limiting, injection, SSRF, security misconfiguration, and unsafe consumption of third-party APIs. Report only exploitable or clearly risky issues.",
+   "languageFilters": [],
+   "categories": [
+    "security"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.067019+00:00",
+   "updatedAt": "2026-12-17T12:41:57.067019+00:00"
+  },
+  {
+   "id": "builtin-aspnet",
+   "name": "ASP.NET Core Review",
+   "description": "Controllers, minimal APIs, middleware, auth policies, model validation.",
+   "content": "This is an ASP.NET Core application. Check authorization attributes/policies on new endpoints, model validation and over-posting, anti-forgery for cookie-authenticated state changes, CORS configuration, error responses leaking internals, correct HTTP status codes and API contract changes, middleware ordering, and HttpClient usage (IHttpClientFactory, timeouts).",
+   "languageFilters": [
+    "csharp"
+   ],
+   "categories": [
+    "security",
+    "bug",
+    "reliability"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.064433800+00:00",
+   "updatedAt": "2026-12-17T12:41:57.064433800+00:00"
+  },
+  {
+   "id": "builtin-architecture",
+   "name": "Architecture Review",
+   "description": "Layering, coupling, API design, backward compatibility.",
+   "content": "Review architectural impact: layering violations, new coupling between modules, leaking abstractions, breaking public API or contract changes, missing backward compatibility, and design choices that will make the change hard to test or evolve. Only report concrete, consequential issues.",
+   "languageFilters": [],
+   "categories": [
+    "architecture",
+    "maintainability"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.067699700+00:00",
+   "updatedAt": "2026-12-17T12:41:57.067699700+00:00"
+  },
+  {
+   "id": "builtin-efcore",
+   "name": "Entity Framework Review",
+   "description": "EF Core queries, tracking, N+1, transactions, migrations.",
+   "content": "Focus on Entity Framework Core usage: N+1 queries and missing Include/projection, client-side evaluation, unbounded queries without paging, AsNoTracking for read-only paths, raw SQL with string interpolation (FromSqlRaw vs FromSqlInterpolated), transaction boundaries, concurrency tokens, DbContext lifetime and thread-safety, and destructive or locking migrations.",
+   "languageFilters": [
+    "csharp"
+   ],
+   "categories": [
+    "database",
+    "performance",
+    "bug"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.064806500+00:00",
+   "updatedAt": "2026-12-17T12:41:57.064806500+00:00"
+  },
+  {
+   "id": "builtin-general",
+   "name": "General Code Review",
+   "description": "Balanced review for any language: correctness, security, reliability.",
+   "content": "Review {{PROJECT_NAME}} changes for correctness, security and reliability. Concentrate on defects a reviewer would block a merge for. Consider how the change interacts with the surrounding code shown in the context.",
+   "languageFilters": [],
+   "categories": [
+    "bug",
+    "security",
+    "reliability",
+    "performance"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": true,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.063045100+00:00",
+   "updatedAt": "2026-12-17T12:41:57.063045100+00:00"
+  },
+  {
+   "id": "builtin-javascript",
+   "name": "JavaScript Review",
+   "description": "Runtime errors, async handling, type coercion, Node.js security.",
+   "content": "Check JavaScript for runtime errors (undefined access, wrong this binding), unhandled promise rejections, missing await, loose equality and coercion bugs, prototype pollution, unsafe eval/Function, command injection in child_process, path traversal, and blocking synchronous I/O in request paths.",
+   "languageFilters": [
+    "javascript",
+    "jsx"
+   ],
+   "categories": [
+    "bug",
+    "security",
+    "reliability"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.065617900+00:00",
+   "updatedAt": "2026-12-17T12:41:57.065617900+00:00"
+  },
+  {
+   "id": "builtin-performance",
+   "name": "Performance Review",
+   "description": "Algorithmic complexity, allocations, I/O, caching.",
+   "content": "Focus on performance problems with measurable impact: algorithmic complexity on realistic input sizes, repeated I/O or queries in loops, missing batching or caching, excessive allocations in hot paths, blocking calls in async contexts, and unbounded memory growth.",
+   "languageFilters": [],
+   "categories": [
+    "performance",
+    "database"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.067385800+00:00",
+   "updatedAt": "2026-12-17T12:41:57.067385800+00:00"
+  },
+  {
+   "id": "builtin-react",
+   "name": "React Review",
+   "description": "Hooks correctness, rendering, state, effects, accessibility, XSS.",
+   "content": "This is a React codebase. Check hooks rules and dependency arrays, stale closures, effects without cleanup, race conditions in async effects, unnecessary re-renders with real cost, key usage in lists, controlled/uncontrolled input bugs, dangerouslySetInnerHTML and other XSS vectors, and error/loading state handling.",
+   "languageFilters": [
+    "javascript",
+    "jsx",
+    "typescript",
+    "tsx"
+   ],
+   "categories": [
+    "bug",
+    "performance",
+    "security",
+    "reliability"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.065211500+00:00",
+   "updatedAt": "2026-12-17T12:41:57.065211500+00:00"
+  },
+  {
+   "id": "builtin-sql",
+   "name": "SQL Review",
+   "description": "Query correctness, injection, indexes, locking, migrations.",
+   "content": "Review SQL for correctness (joins, NULL semantics, grouping), injection through dynamic SQL, missing indexes for new predicates, full scans on large tables, locking and transaction isolation problems, and migrations that are not backward compatible or would lock tables for long periods.",
+   "languageFilters": [
+    "sql"
+   ],
+   "categories": [
+    "database",
+    "security",
+    "performance"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.066522500+00:00",
+   "updatedAt": "2026-12-17T12:41:57.066522500+00:00"
+  },
+  {
+   "id": "builtin-typescript",
+   "name": "TypeScript Review",
+   "description": "Type-safety holes, unsafe casts, async errors.",
+   "content": "Check TypeScript changes for type-safety holes (any, unchecked casts, non-null assertions hiding real nulls), incorrect narrowing, unhandled promises, API contract drift between types and runtime data, and security issues in server code.",
+   "languageFilters": [
+    "typescript",
+    "tsx"
+   ],
+   "categories": [
+    "bug",
+    "reliability",
+    "security"
+   ],
+   "severityFilters": [],
+   "enabled": true,
+   "isDefault": false,
+   "builtin": true,
+   "version": 1,
+   "createdAt": "2026-12-17T12:41:57.066087700+00:00",
+   "updatedAt": "2026-12-17T12:41:57.066087700+00:00"
+  }
+ ]
+}

@@ -10,7 +10,8 @@ export function timeAgo(iso) {
   const s = Math.round((Date.now() - ts) / 1000);
   const abs = Math.abs(s);
   const units = { m: t('min'), h: t('hr'), d: t('days') };
-  const fmt = (n, u) => (s >= 0 ? t('{n} {u} ago', { n, u: units[u] }) : t('in {n} {u}', { n, u: units[u] }));
+  const unit = (n, u) => (u === 'd' && n === 1 && currentLanguage() === 'en' ? 'day' : units[u]);
+  const fmt = (n, u) => (s >= 0 ? t('{n} {u} ago', { n, u: unit(n, u) }) : t('in {n} {u}', { n, u: unit(n, u) }));
   if (abs < 45) return s >= 0 ? t('just now') : t('in a moment');
   if (abs < 3600) return fmt(Math.round(abs / 60), 'm');
   if (abs < 86400) return fmt(Math.round(abs / 3600), 'h');

@@ -40,7 +40,7 @@ describe('DiffViewer', () => {
     render(<DiffViewer diff={diff} findings={[finding]} />);
     expect(screen.getByText('src/app.js')).toBeInTheDocument();
     expect(screen.getByText('Wrong constant')).toBeInTheDocument();
-    expect(screen.getByText('1 findings')).toBeInTheDocument();
+    expect(screen.getByText('1 finding')).toBeInTheDocument();
   });
 
   it('hides rejected findings inline', () => {
