@@ -108,3 +108,18 @@ pub async fn clear_source_cache(db: &Db) -> Result<()> {
     sqlx::query("UPDATE review_executions SET diff_cache_json = NULL").execute(db).await?;
     Ok(())
 }
+
+/// Remove all rows from every table (used by "Delete all local data"; vault entries are
+/// removed by the caller beforehand).
+pub async fn wipe_local_data(db: &Db) -> Result<()> {
+    let mut tx = db.begin().await?;
+    for t in [
+        "published_comments", "findings", "review_files", "review_executions", "automation_jobs", "review_requests",
+        "sync_checkpoints", "automation_rules", "project_settings", "projects", "review_profiles", "prompt_versions",
+        "prompts", "ai_models", "ai_providers", "connections", "app_settings", "audit_log",
+    ] {
+        sqlx::query(&format!("DELETE FROM {t}")).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}

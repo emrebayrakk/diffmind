@@ -179,6 +179,7 @@ pub async fn execute(s: &Services, p: &Prepared, job_id: Option<&str>, source: &
         min_confidence: p.cfg.min_confidence,
         categories: p.cfg.categories.clone(),
         max_chunks: app.max_chunks_per_review.max(1) as usize,
+        lang: p.cfg.lang,
     };
     let outcome = match run_review(input, agents, &exec_id, cancel, progress).await {
         Ok(o) => o,
@@ -286,7 +287,7 @@ pub async fn process_job(s: &Services, job: &AutomationJob, cancel: Cancellation
     if !auto_ids.is_empty() {
         stage(s, job, JobStatus::Publishing, &format!("Auto-publishing {} findings", auto_ids.len())).await?;
         let hosting = p.hosting.clone().unwrap();
-        match publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: auto_ids, include_summary: policy.publish_summary, automatic: true, comment_template: p.cfg.comment_format.clone() }).await {
+        match publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: auto_ids, include_summary: policy.publish_summary, automatic: true, comment_template: p.cfg.comment_format.clone(), lang: p.cfg.lang }).await {
             Ok(sum) => jobs::log(&s.db, &job.id, "info", &format!("Published {} comments ({} failed, {} duplicates skipped)", sum.published, sum.failed, sum.skipped_duplicates)).await?,
             Err(e) => {
                 jobs::log(&s.db, &job.id, "error", &format!("Publishing failed: {e}")).await?;

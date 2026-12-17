@@ -24,6 +24,8 @@ pub struct ResolvedConfig {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
     pub comment_format: Option<String>,
+    /// Language for AI output and published comments.
+    pub lang: crate::i18n::Lang,
 }
 
 #[derive(Debug, Clone, Default, serde::Deserialize)]
@@ -52,6 +54,8 @@ fn pick_profile_rule(settings: &ProjectSettings, req: Option<&ReviewRequest>, pa
 
 pub async fn resolve(s: &Services, project_id: &str, req: Option<&ReviewRequest>, paths: &[String], ov: &ReviewOverrides) -> Result<ResolvedConfig> {
     let settings = database::projects::get_settings(&s.db, project_id).await?;
+    let app = database::settings::get(&s.db).await?;
+    let lang = crate::i18n::Lang::parse(settings.review.language.as_deref().filter(|l| !l.is_empty()).unwrap_or(&app.language));
     let profile_id = ov.profile_id.clone().or_else(|| pick_profile_rule(&settings, req, paths)).or(settings.review.profile_id.clone());
     let profile = match profile_id {
         Some(id) => prompts::get_profile(&s.db, &id).await.ok(),
@@ -115,6 +119,7 @@ pub async fn resolve(s: &Services, project_id: &str, req: Option<&ReviewRequest>
         min_confidence: settings.review.min_confidence.or(profile.as_ref().map(|p| p.min_confidence)).unwrap_or(0.6),
         include: settings.review.included_patterns.clone(),
         comment_format: profile.as_ref().and_then(|p| p.comment_format.clone()),
+        lang,
         categories,
         exclude,
         prompt,
@@ -150,7 +155,7 @@ impl ResolvedConfig {
         let providers: Vec<String> = self.providers.iter().map(|(p, m)| format!("{}:{}", p.id, m.clone().unwrap_or_default())).collect();
         let relevant = serde_json::json!({
             "sev": self.min_severity, "conf": self.min_confidence, "cat": self.categories, "inc": self.include, "exc": self.exclude,
-            "int": self.intensity, "scope": self.scope,
+            "int": self.intensity, "scope": self.scope, "lang": self.lang,
         });
         sha256_hex(&format!(
             "{}|{}|{}|{}|{}|{}|{}|{}|{}",

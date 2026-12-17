@@ -30,6 +30,7 @@ pub struct ReviewInput {
     pub min_confidence: f64,
     pub categories: Vec<String>,
     pub max_chunks: usize,
+    pub lang: crate::i18n::Lang,
 }
 
 #[derive(Clone)]
@@ -104,7 +105,7 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
     let started = Instant::now();
     let source = FindingSource { provider_id: cfg.id.clone(), provider_name: cfg.name.clone(), model: model.clone(), confidence: 0.0 };
     // Budget: context window minus output reserve minus fixed prompt overhead.
-    let probe = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: "", chunk_label: None });
+    let probe = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: "", chunk_label: None, lang: input.lang });
     let overhead = estimate_tokens(&probe.system) + estimate_tokens(&probe.user) + 512;
     let window = agent.provider.context_window() as usize;
     let output_reserve = cfg.options.max_output_tokens.unwrap_or(8192).min((window / 3) as u32) as usize;
@@ -128,7 +129,7 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
         progress(format!("{}: analyzing chunk {}/{} ({} files)", cfg.name, i + 1, total, chunk.files.len()));
         let section: String = chunk.files.iter().map(|f| f.rendered.as_str()).collect();
         let label = (total > 1).then(|| format!("This is part {} of {} of the change set; review only the files shown here.", i + 1, total));
-        let prompt = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: &section, chunk_label: label });
+        let prompt = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: &section, chunk_label: label, lang: input.lang });
         let chunk_files: HashSet<String> = chunk.files.iter().map(|f| f.path.clone()).collect();
         match complete_and_parse(&agent, &prompt.system, &prompt.user, &cancel).await {
             Ok(out) => {
@@ -182,10 +183,10 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
     }
     if included.is_empty() {
         return Ok(ReviewOutcome {
-            summary: "No reviewable files after applying file filters.".into(),
+            summary: if input.lang == crate::i18n::Lang::Tr { "Dosya filtreleri uygulandıktan sonra incelenecek dosya kalmadı.".into() } else { "No reviewable files after applying file filters.".into() },
             overall_risk: "none".into(),
             files: coverage,
-            limitations: vec!["All changed files were excluded by filters, binary, or not provided by the hosting platform.".into()],
+            limitations: vec![if input.lang == crate::i18n::Lang::Tr { "Değişen tüm dosyalar filtrelerle hariç tutuldu, ikili dosya ya da barındırma platformu tarafından sağlanmadı.".into() } else { "All changed files were excluded by filters, binary, or not provided by the hosting platform.".into() }],
             ..Default::default()
         });
     }
@@ -223,6 +224,7 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
         (runs[0].findings.clone(), None)
     };
     let mut outcome = ReviewOutcome { findings, agreement, partial, ..Default::default() };
+    let tr = input.lang == crate::i18n::Lang::Tr;
     let mut risk = "none".to_string();
     let mut summaries = vec![];
     for r in &runs {
@@ -242,17 +244,28 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
             outcome.limitations.push(format!("{}: {e}", r.report.provider_name));
         }
         if r.report.discarded_count > 0 {
-            outcome.limitations.push(format!("{}: {} finding(s) discarded by validation (invalid file/line, thresholds)", r.report.provider_name, r.report.discarded_count));
+            outcome.limitations.push(if tr {
+                format!("{}: {} bulgu doğrulamada elendi (geçersiz dosya/satır, eşikler)", r.report.provider_name, r.report.discarded_count)
+            } else {
+                format!("{}: {} finding(s) discarded by validation (invalid file/line, thresholds)", r.report.provider_name, r.report.discarded_count)
+            });
         }
     }
     if let Some(a) = &outcome.agreement {
-        summaries.push(format!(
-            "Multi-agent: {} merged findings, {} reported by more than one model, {} severity disagreements. Agreement is a signal, not proof.",
-            a.total, a.confirmed_by_multiple, a.severity_disagreements
-        ));
+        summaries.push(if tr {
+            format!(
+                "Çoklu model: {} birleştirilmiş bulgu, {} bulgu birden fazla model tarafından raporlandı, {} önem derecesi anlaşmazlığı. Modellerin uzlaşması bir işarettir, kanıt değildir.",
+                a.total, a.confirmed_by_multiple, a.severity_disagreements
+            )
+        } else {
+            format!(
+                "Multi-agent: {} merged findings, {} reported by more than one model, {} severity disagreements. Agreement is a signal, not proof.",
+                a.total, a.confirmed_by_multiple, a.severity_disagreements
+            )
+        });
     }
     if partial {
-        outcome.limitations.push("Partial review: some files were not analyzed (see file coverage).".into());
+        outcome.limitations.push(if tr { "Kısmi inceleme: bazı dosyalar analiz edilmedi (dosya kapsamına bakın).".into() } else { "Partial review: some files were not analyzed (see file coverage).".into() });
     }
     outcome.general_recommendations.dedup();
     outcome.test_suggestions.dedup();

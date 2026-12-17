@@ -47,7 +47,9 @@ pub fn build(platform: Platform, base_url: &str, token: &str) -> Result<SharedHo
 }
 
 /// Default markdown body for a finding comment.
-pub fn format_finding_comment(f: &Finding, template: Option<&str>) -> String {
+pub fn format_finding_comment(f: &Finding, template: Option<&str>, lang: crate::i18n::Lang) -> String {
+    let l = crate::i18n::labels(lang);
+    let sev = crate::i18n::severity_label(lang, f.severity);
     if let Some(body) = &f.comment_body {
         if !body.trim().is_empty() {
             return body.clone();
@@ -62,7 +64,7 @@ pub fn format_finding_comment(f: &Finding, template: Option<&str>) -> String {
     };
     if let Some(t) = template.filter(|t| !t.trim().is_empty()) {
         return t
-            .replace("{{SEVERITY}}", f.severity.as_str())
+            .replace("{{SEVERITY}}", sev)
             .replace("{{TITLE}}", &f.title)
             .replace("{{DESCRIPTION}}", &f.description)
             .replace("{{IMPACT}}", &f.impact)
@@ -70,21 +72,21 @@ pub fn format_finding_comment(f: &Finding, template: Option<&str>) -> String {
             .replace("{{CONFIDENCE}}", &format!("{:.0}%", f.confidence * 100.0))
             .replace("{{CATEGORY}}", &f.category);
     }
-    let mut s = format!("{icon} **{}** · {} · `{}`\n\n{}", f.title, f.severity.as_str(), f.category, f.description);
+    let mut s = format!("{icon} **{}** · {sev} · `{}`\n\n{}", f.title, f.category, f.description);
     if !f.impact.trim().is_empty() {
-        s.push_str(&format!("\n\n**Impact:** {}", f.impact));
+        s.push_str(&format!("\n\n**{}:** {}", l.impact, f.impact));
     }
     if !f.recommendation.trim().is_empty() {
-        s.push_str(&format!("\n\n**Suggestion:** {}", f.recommendation));
+        s.push_str(&format!("\n\n**{}:** {}", l.suggestion, f.recommendation));
     }
     if f.mapping.is_none() && !f.file_path.is_empty() {
         let loc = match (f.start_line, f.end_line) {
-            (Some(s), Some(e)) if s != e => format!(" (lines {s}-{e})"),
-            (_, Some(e)) | (Some(e), None) => format!(" (line {e})"),
+            (Some(s), Some(e)) if s != e => format!(" ({} {s}-{e})", l.lines),
+            (_, Some(e)) | (Some(e), None) => format!(" ({} {e})", l.line),
             _ => String::new(),
         };
         s.push_str(&format!("\n\n`{}`{loc}", f.file_path));
     }
-    s.push_str(&format!("\n\n<sub>DiffMind AI review · confidence {:.0}%</sub>", f.confidence * 100.0));
+    s.push_str(&format!("\n\n<sub>{} · {} {:.0}%</sub>", l.footer, l.confidence, f.confidence * 100.0));
     s
 }

@@ -72,23 +72,26 @@ pub struct PublishOptions {
     pub include_summary: bool,
     pub automatic: bool,
     pub comment_template: Option<String>,
+    /// Language of comment labels and the summary comment.
+    pub lang: crate::i18n::Lang,
 }
 
-fn summary_body(exec: &ReviewExecution, findings: &[&Finding]) -> String {
-    let mut s = String::from("### 🧠 DiffMind AI review\n\n");
+fn summary_body(exec: &ReviewExecution, findings: &[&Finding], lang: crate::i18n::Lang) -> String {
+    let l = crate::i18n::labels(lang);
+    let mut s = format!("### 🧠 {}\n\n", l.summary_title);
     if let Some(sum) = &exec.summary {
         s.push_str(sum.trim());
         s.push_str("\n\n");
     }
     if let Some(r) = &exec.overall_risk {
-        s.push_str(&format!("**Overall risk:** {r}  \n"));
+        s.push_str(&format!("**{}:** {}  \n", l.overall_risk, crate::i18n::risk_label(lang, r)));
     }
-    s.push_str(&format!("**Findings in this review:** {}\n", findings.len()));
+    s.push_str(&format!("**{}:** {}\n", l.findings_in_review, findings.len()));
     let not_analyzed: Vec<&FileCoverage> = exec.files.iter().filter(|f| !f.analyzed && !f.reason.as_deref().unwrap_or("").starts_with("excluded")).collect();
     if !not_analyzed.is_empty() {
-        s.push_str(&format!("\n⚠️ Partial review — {} file(s) were not analyzed.\n", not_analyzed.len()));
+        s.push_str(&format!("\n⚠️ {}\n", l.partial_review.replace("{n}", &not_analyzed.len().to_string())));
     }
-    s.push_str(&format!("\n<sub>Reviewed commit {} · models: {}</sub>", exec.head_sha.as_deref().map(|h| &h[..h.len().min(10)]).unwrap_or("?"), exec.models.join(", ")));
+    s.push_str(&format!("\n<sub>{} {} · {}: {}</sub>", l.reviewed_commit, exec.head_sha.as_deref().map(|h| &h[..h.len().min(10)]).unwrap_or("?"), l.models, exec.models.join(", ")));
     s
 }
 
@@ -126,7 +129,7 @@ pub async fn publish(db: &Db, hosting: &SharedHosting, project: &Project, execut
             executions::set_finding_status(db, &f.id, FindingStatus::Published).await?;
             continue;
         }
-        let body = format_finding_comment(f, opts.comment_template.as_deref());
+        let body = format_finding_comment(f, opts.comment_template.as_deref(), opts.lang);
         match &f.mapping {
             Some(m) => inline.push(InlineComment { finding_id: Some(f.id.clone()), body, mapping: m.clone() }),
             None if !opts.automatic => general.push(GeneralComment { finding_id: Some(f.id.clone()), body }),
@@ -144,7 +147,7 @@ pub async fn publish(db: &Db, hosting: &SharedHosting, project: &Project, execut
         head_sha: head_sha.clone(),
         base_sha: exec.base_sha.clone(),
         start_sha: exec.start_sha.clone(),
-        summary: include_summary.then(|| summary_body(&exec, &kept)),
+        summary: include_summary.then(|| summary_body(&exec, &kept, opts.lang)),
         inline,
         general,
     };

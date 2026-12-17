@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "highlight.js/styles/github-dark-dimmed.css" layer(base);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Dark is the default theme; .light overrides. */
+:root {
+  --bg: #0b0d14;
+  --bg-elev: #11141e;
+  --panel: #151926;
+  --panel-2: #1b2031;
+  --border: #252b3f;
+  --border-strong: #343c57;
+  --text: #e6e9f2;
+  --text-dim: #9aa3bd;
+  --text-faint: #6b7493;
+  --accent: #7cf2c4;
+  --accent-2: #4b8cff;
+  --accent-ink: #05261b;
+  --danger: #ff6b7a;
+  --warn: #ffb547;
+  --ok: #4ade80;
+  --info: #60a5fa;
+  --add-bg: rgba(46, 160, 67, 0.16);
+  --add-gutter: rgba(46, 160, 67, 0.28);
+  --del-bg: rgba(248, 81, 73, 0.14);
+  --del-gutter: rgba(248, 81, 73, 0.26);
+  --hunk-bg: rgba(75, 140, 255, 0.1);
+  --shadow: 0 10px 40px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #f6f7fb;
+  --bg-elev: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f1f3f9;
+  --border: #e1e5ef;
+  --border-strong: #cdd3e1;
+  --text: #151a2b;
+  --text-dim: #4f5873;
+  --text-faint: #8890a8;
+  --accent: #0f9f6e;
+  --accent-2: #2f6ff0;
+  --accent-ink: #ffffff;
+  --add-bg: rgba(46, 160, 67, 0.12);
+  --add-gutter: rgba(46, 160, 67, 0.22);
+  --del-bg: rgba(248, 81, 73, 0.1);
+  --del-gutter: rgba(248, 81, 73, 0.2);
+  --hunk-bg: rgba(47, 111, 240, 0.08);
+  --shadow: 0 10px 30px -14px rgba(20, 30, 60, 0.25);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-dim: var(--text-dim);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+  --color-info: var(--info);
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --shadow-pop: var(--shadow);
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent-2) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
+}
+
+.hljs {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.light .hljs { color: #24292f; }
+.light .hljs-keyword, .light .hljs-selector-tag, .light .hljs-built_in { color: #cf222e; }
+.light .hljs-string, .light .hljs-attr { color: #0a3069; }
+.light .hljs-title, .light .hljs-function { color: #8250df; }
+.light .hljs-comment { color: #6e7781; }
+.light .hljs-number, .light .hljs-literal { color: #0550ae; }
+
+.diff-add { background: var(--add-bg); }
+.diff-add .gutter { background: var(--add-gutter); }
+.diff-del { background: var(--del-bg); }
+.diff-del .gutter { background: var(--del-gutter); }
+.diff-hunk { background: var(--hunk-bg); }
+
+.grid-dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 60%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel-2);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 6%, transparent), transparent);
+  animation: shimmer 1.4s infinite;
+}

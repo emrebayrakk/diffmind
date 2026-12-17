@@ -43,6 +43,8 @@ pub struct ReviewConfig {
     pub additional_provider_ids: Vec<String>,
     pub multi_agent_enabled: bool,
     pub max_concurrent_reviews: u32,
+    /// Language for AI output and published comments (None = application language).
+    pub language: Option<String>,
     /// Profile overrides selected by target branch / label / file pattern.
     pub profile_rules: Vec<ProfileRule>,
 }
@@ -64,6 +66,7 @@ impl Default for ReviewConfig {
             additional_provider_ids: vec![],
             multi_agent_enabled: false,
             max_concurrent_reviews: 1,
+            language: None,
             profile_rules: vec![],
         }
     }
@@ -419,6 +422,8 @@ pub enum PrivacyMode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AppSettings {
+    /// UI and default review language ("tr" or "en").
+    pub language: String,
     pub theme: String,
     pub privacy_mode: PrivacyMode,
     pub automation_paused: bool,
@@ -437,6 +442,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            language: "tr".into(),
             theme: "dark".into(),
             privacy_mode: PrivacyMode::Standard,
             automation_paused: false,

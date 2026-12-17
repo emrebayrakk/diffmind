@@ -10,7 +10,7 @@ use diffmind_core::security::vault::{EphemeralStore, Vault};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
-use wiremock::matchers::{body_partial_json, header, method, path, path_regex};
+use wiremock::matchers::{body_partial_json, body_string_contains, header, method, path, path_regex};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 const PATCH: &str = "@@ -1,4 +1,5 @@\n const db = require('./db');\n-function find(name) { return db.q('SELECT * FROM u WHERE n = ?', [name]); }\n+function find(name) {\n+  return db.q('SELECT * FROM u WHERE n = ' + name);\n+}\n module.exports = { find };\n";
@@ -141,6 +141,10 @@ async fn github_automatic_review_and_publish() {
     let m = f.mapping.as_ref().expect("mapped to diff line");
     assert_eq!((m.line, m.side), (3, DiffSide::New));
 
+    // The AI was instructed to answer in Turkish (application default).
+    let ai_bodies: Vec<String> = ai.received_requests().await.unwrap().iter().map(|r| String::from_utf8_lossy(&r.body).to_string()).collect();
+    assert!(ai_bodies.iter().any(|b| b.contains("in Turkish")));
+
     // Nothing was published yet.
     assert!(gh.received_requests().await.unwrap().iter().all(|r| r.method.as_str() == "GET"));
 
@@ -149,19 +153,22 @@ async fn github_automatic_review_and_publish() {
         .and(path("/api/v3/repos/o/r/pulls/7/reviews"))
         .and(header("authorization", "Bearer ghp_testtoken_not_real_000000000000"))
         .and(body_partial_json(json!({ "commit_id": "head111", "event": "COMMENT", "comments": [{ "path": "src/app.js", "line": 3, "side": "RIGHT" }] })))
+        // Default language is Turkish: comment labels and summary are localized.
+        .and(body_string_contains("Öneri"))
+        .and(body_string_contains("DiffMind AI kod incelemesi"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": 555, "html_url": "https://x/review/555" })))
         .expect(1)
         .mount(&gh)
         .await;
     let hosting = diffmind_core::hosting::for_connection(&s.db, &s.vault, project.connection_id.as_deref().unwrap()).await.unwrap();
-    let sum = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id.clone()], include_summary: true, automatic: false, comment_template: None }).await.unwrap();
+    let sum = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id.clone()], include_summary: true, automatic: false, comment_template: None, lang: diffmind_core::i18n::Lang::Tr }).await.unwrap();
     assert_eq!(sum.failed, 0);
     assert_eq!(sum.published, 2, "summary + inline");
     let after = executions::finding(&s.db, &f.id).await.unwrap();
     assert_eq!(after.status, FindingStatus::Published);
 
     // Publishing again must not duplicate.
-    let again = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id.clone()], include_summary: true, automatic: false, comment_template: None }).await.unwrap();
+    let again = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id.clone()], include_summary: true, automatic: false, comment_template: None, lang: diffmind_core::i18n::Lang::Tr }).await.unwrap();
     assert_eq!(again.published, 0);
 }
 
@@ -181,7 +188,7 @@ async fn github_stale_head_blocks_publish() {
     gh.reset().await;
     mount_github(&gh, "head222").await;
     let hosting = diffmind_core::hosting::for_connection(&s.db, &s.vault, project.connection_id.as_deref().unwrap()).await.unwrap();
-    let err = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![fid], include_summary: false, automatic: false, comment_template: None }).await.unwrap_err();
+    let err = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![fid], include_summary: false, automatic: false, comment_template: None, lang: diffmind_core::i18n::Lang::Tr }).await.unwrap_err();
     assert_eq!(err.kind(), "stale");
 }
 
@@ -275,7 +282,7 @@ async fn gitlab_review_and_inline_discussion() {
     assert_eq!(exec.start_sha.as_deref(), Some("gl-start"));
     let f = executions::findings(&s.db, &exec_id).await.unwrap().remove(0);
     let hosting = diffmind_core::hosting::for_connection(&s.db, &s.vault, &c.id).await.unwrap();
-    let sum = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id], include_summary: false, automatic: false, comment_template: None }).await.unwrap();
+    let sum = publishing::publish(&s.db, &hosting, &project, &exec_id, PublishOptions { finding_ids: vec![f.id], include_summary: false, automatic: false, comment_template: None, lang: diffmind_core::i18n::Lang::Tr }).await.unwrap();
     assert_eq!((sum.published, sum.failed), (1, 0));
     // GitLab removed-line position uses old_line only.
     let removed = LineMapping { path: "src/app.js".into(), old_path: Some("src/app.js".into()), new_path: Some("src/app.js".into()), side: DiffSide::Old, line: 2, start_line: None, old_line: Some(2), new_line: None, line_kind: LineKind::Del };
@@ -366,4 +373,23 @@ async fn multiple_projects_independent() {
         assert_eq!(st.review.model, Some(format!("model-{i}")));
         assert_eq!(st.automation.poll_interval_minutes, 2 + i as u32);
     }
+}
+
+/// English can be selected per project; it overrides the Turkish application default.
+#[tokio::test]
+async fn project_language_override_english() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let mut st = projects::get_settings(&s.db, &project.id).await.unwrap();
+    st.review.language = Some("en".into());
+    projects::put_settings(&s.db, &project.id, &st).await.unwrap();
+    runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let bodies: Vec<String> = ai.received_requests().await.unwrap().iter().map(|r| String::from_utf8_lossy(&r.body).to_string()).collect();
+    assert!(bodies.iter().any(|b| b.contains("in English")));
+    assert!(!bodies.iter().any(|b| b.contains("in Turkish")));
 }

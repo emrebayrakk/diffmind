@@ -10,6 +10,7 @@ pub mod diff;
 pub mod error;
 pub mod events;
 pub mod hosting;
+pub mod i18n;
 pub mod localrepo;
 pub mod models;
 pub mod process;
