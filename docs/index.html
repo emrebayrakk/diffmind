@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="tr" data-lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DiffMind — Local-first AI code review for GitHub & GitLab</title>
+<meta name="description" content="DiffMind: GitHub pull request ve GitLab merge request'ler için yerel öncelikli yapay zekâ kod inceleme masaüstü uygulaması. Claude Code, Gemini, Codex, OpenAI, Anthropic, Ollama, LM Studio." />
+<meta property="og:title" content="DiffMind — Local-first AI code review" />
+<meta property="og:description" content="AI code review for GitHub PRs and GitLab MRs that runs on your computer. Tokens stay in your OS keyring, nothing is published without your approval." />
+<meta property="og:image" content="screenshots/review-en.png" />
+<link rel="icon" href="assets/icon.png" />
+<style>
+  :root {
+    --bg: #07090e; --bg-2: #0c0f17; --panel: #11141d; --panel-2: #171b27; --line: #232838; --line-2: #2e3448;
+    --fg: #e8ecf4; --dim: #a3abbe; --faint: #6b7489;
+    --mint: #7cf2c4; --blue: #4b8cff; --violet: #a78bfa; --amber: #fbbf24; --rose: #fb7185;
+    --grad: linear-gradient(135deg, #7cf2c4 0%, #4b8cff 100%);
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --r: 16px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  html[data-lang="tr"] .en, html[data-lang="en"] .tr { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  body::before { content: ""; position: fixed; inset: -20% -10% auto; height: 900px; z-index: -1; pointer-events: none;
+    background: radial-gradient(600px 380px at 18% 10%, rgba(124,242,196,.13), transparent 70%), radial-gradient(700px 420px at 85% 0%, rgba(75,140,255,.16), transparent 70%); }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .35;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 50% at 50% 0%, #000 20%, transparent 75%); }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .mono { font-family: var(--mono); }
+
+  /* nav */
+  nav.top { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(14px); background: rgba(7,9,14,.72); border-bottom: 1px solid rgba(46,52,72,.6); }
+  nav.top .wrap { display: flex; align-items: center; gap: 28px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; }
+  .brand img { width: 28px; height: 28px; border-radius: 8px; }
+  .links { display: flex; gap: 22px; font-size: 14px; color: var(--dim); }
+  .links a:hover { color: var(--fg); }
+  .spacer { flex: 1; }
+  .lang { display: flex; border: 1px solid var(--line-2); border-radius: 999px; padding: 3px; font-size: 12px; font-weight: 600; }
+  .lang button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 999px; color: var(--faint); }
+  .lang button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 12px; font-weight: 600; font-size: 15px; border: 1px solid var(--line-2); background: var(--panel); transition: transform .15s, border-color .15s, box-shadow .15s; }
+  .btn:hover { transform: translateY(-1px); border-color: #3c4460; }
+  .btn.primary { background: var(--grad); color: #04121a; border: 0; box-shadow: 0 10px 30px -10px rgba(75,140,255,.7); }
+  .btn.sm { padding: 7px 13px; font-size: 13px; border-radius: 10px; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* hero */
+  .hero { padding: 88px 0 40px; text-align: center; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(17,20,29,.7); font-size: 13px; color: var(--dim); }
+  .pill b { color: var(--mint); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
+  h1 { font-size: clamp(40px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.035em; margin: 22px auto 18px; max-width: 980px; font-weight: 800; }
+  .lead { font-size: clamp(17px, 2vw, 20px); color: var(--dim); max-width: 720px; margin: 0 auto 32px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .meta { margin-top: 18px; font-size: 13px; color: var(--faint); }
+  .providers { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 34px; }
+  .chip { font-size: 12.5px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-2); color: var(--dim); }
+  .chip.l { border-color: rgba(124,242,196,.35); color: var(--mint); }
+
+  .shot { margin: 56px auto 0; max-width: 1080px; position: relative; }
+  .shot::before { content: ""; position: absolute; inset: 8% 6% -4%; background: var(--grad); filter: blur(70px); opacity: .22; z-index: -1; border-radius: 40px; }
+  .frame { border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel); overflow: hidden; box-shadow: 0 40px 80px -30px rgba(0,0,0,.8); }
+  .frame .bar { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+  .frame .bar i { width: 11px; height: 11px; border-radius: 50%; background: #2b3144; }
+  .frame img { display: block; width: 100%; height: auto; }
+  .tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+  .tabs button { all: unset; cursor: pointer; font-size: 13px; padding: 6px 12px; border-radius: 9px; color: var(--faint); border: 1px solid transparent; }
+  .tabs button[aria-selected="true"] { color: var(--fg); border-color: var(--line-2); background: var(--panel); }
+
+  /* sections */
+  section { padding: 96px 0 0; }
+  .eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mint); }
+  h2 { font-size: clamp(30px, 4vw, 46px); letter-spacing: -.03em; line-height: 1.08; margin: 14px 0 14px; font-weight: 800; }
+  .sub { color: var(--dim); max-width: 700px; font-size: 17px; margin: 0; }
+  .head { margin-bottom: 40px; }
+  .head.c { text-align: center; } .head.c .sub { margin: 0 auto; }
+
+  .grid { display: grid; gap: 16px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { position: relative; border: 1px solid var(--line); background: linear-gradient(180deg, rgba(23,27,39,.75), rgba(17,20,29,.75)); border-radius: var(--r); padding: 24px; transition: border-color .2s, transform .2s; }
+  .card:hover { border-color: var(--line-2); transform: translateY(-2px); }
+  .card h3 { margin: 14px 0 8px; font-size: 18px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--dim); font-size: 14.5px; }
+  .ic { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; border: 1px solid var(--line-2); background: var(--bg-2); }
+  .ic svg { width: 20px; height: 20px; }
+  .card.big { grid-column: span 2; }
+  .card ul { margin: 12px 0 0; padding: 0; list-style: none; color: var(--dim); font-size: 14px; }
+  .card li { padding: 4px 0 4px 20px; position: relative; }
+  .card li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 7px; height: 7px; border-radius: 2px; background: var(--grad); }
+
+  .problem { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .problem .card { padding: 28px; }
+  .tag { display: inline-block; font: 600 11px/1 var(--mono); letter-spacing: .08em; padding: 5px 8px; border-radius: 6px; text-transform: uppercase; }
+  .tag.bad { background: rgba(251,113,133,.12); color: var(--rose); } .tag.good { background: rgba(124,242,196,.12); color: var(--mint); }
+
+  /* diagrams */
+  .diagram { border: 1px solid var(--line); border-radius: 20px; background: radial-gradient(circle at 50% 0%, rgba(75,140,255,.06), transparent 60%), var(--bg-2); padding: 26px; overflow-x: auto; }
+  .diagram svg { display: block; width: 100%; height: auto; min-width: 860px; }
+  .diagram svg text { font-family: var(--sans); fill: var(--fg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; font-size: 13px; color: var(--faint); }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+  @keyframes dash { to { stroke-dashoffset: -24; } }
+  .flow { stroke-dasharray: 6 6; animation: dash 1.2s linear infinite; }
+
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; counter-reset: s; }
+  .step { position: relative; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 18px 16px 16px; counter-increment: s; }
+  .step::before { content: counter(s, decimal-leading-zero); font: 600 11px var(--mono); color: var(--faint); }
+  .step h4 { margin: 6px 0 6px; font-size: 15px; }
+  .step p { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.5; }
+  .step::after { content: "→"; position: absolute; right: -13px; top: 50%; transform: translateY(-50%); color: var(--line-2); font-size: 15px; z-index: 2; }
+  .step:nth-child(5n)::after, .step:last-child::after { display: none; }
+  .step.hl { border-color: rgba(124,242,196,.4); box-shadow: inset 0 0 0 1px rgba(124,242,196,.08), 0 10px 30px -18px rgba(124,242,196,.5); }
+  .step.hl::before { color: var(--mint); }
+
+  /* token */
+  .funnel { display: grid; gap: 10px; }
+  .fl { display: grid; grid-template-columns: 190px 1fr 92px; gap: 16px; align-items: center; font-size: 14px; }
+  .fl .lbl { color: var(--dim); }
+  .fl .bar2 { height: 30px; border-radius: 9px; background: var(--panel-2); position: relative; overflow: hidden; border: 1px solid var(--line); }
+  .fl .bar2 i { position: absolute; inset: 0 auto 0 0; background: var(--grad); opacity: .85; border-radius: 8px; width: 0; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .fl .num { font: 600 13px var(--mono); text-align: right; color: var(--fg); }
+  .fl small { display: block; color: var(--faint); font-size: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 18px; }
+  .kpi { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: var(--panel); }
+  .kpi b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .kpi span { font-size: 13px; color: var(--dim); }
+
+  .effort { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+  .effort .card { padding: 20px; }
+  .lvl { display: flex; gap: 4px; margin-bottom: 10px; } .lvl i { height: 6px; flex: 1; border-radius: 4px; background: var(--line-2); } .lvl i.on { background: var(--grad); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin-top: 10px; } .kv dt { color: var(--faint); } .kv dd { margin: 0; color: var(--fg); font-family: var(--mono); font-size: 12.5px; }
+
+  /* publish table */
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
+  th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); background: var(--bg-2); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  td { color: var(--dim); }
+
+  /* usage */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .num-c { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font: 700 14px var(--mono); background: var(--grad); color: #04121a; }
+  pre.code { margin: 18px 0 0; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--line); background: #05070b; font: 13.5px/1.7 var(--mono); color: var(--dim); overflow-x: auto; }
+  pre.code .c { color: var(--faint); } pre.code .k { color: var(--mint); }
+
+  .stack { display: flex; flex-wrap: wrap; gap: 10px; }
+  .stack .chip { font-size: 13.5px; padding: 8px 14px; border-radius: 10px; }
+
+  .final { margin: 110px 0 0; border-radius: 26px; padding: 64px 32px; text-align: center; border: 1px solid var(--line-2); position: relative; overflow: hidden;
+    background: radial-gradient(500px 240px at 20% 0%, rgba(124,242,196,.16), transparent 70%), radial-gradient(500px 260px at 80% 100%, rgba(75,140,255,.2), transparent 70%), var(--panel); }
+  footer { padding: 48px 0 56px; color: var(--faint); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } .flow { animation: none; } html { scroll-behavior: auto; } }
+
+  @media (max-width: 960px) {
+    .g3, .g4, .steps, .kpis, .effort { grid-template-columns: 1fr 1fr; } .card.big { grid-column: span 2; }
+    .pipe { grid-template-columns: 1fr 1fr; } .step::after { display: none; }
+    .links { display: none; } .problem { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .g3, .g2, .g4, .steps, .kpis, .effort, .pipe { grid-template-columns: 1fr; } .card.big { grid-column: auto; }
+    .fl { grid-template-columns: 1fr; gap: 6px; } .fl .num { text-align: left; }
+    nav.top .btn { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cf2c4"/><stop offset="1" stop-color="#4b8cff"/></linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4b5675"/></marker>
+    <marker id="arrM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7cf2c4"/></marker>
+  </defs>
+</svg>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="" />DiffMind</a>
+    <div class="links">
+      <a href="#why"><span class="tr">Amaç</span><span class="en">Why</span></a>
+      <a href="#features"><span class="tr">Özellikler</span><span class="en">Features</span></a>
+      <a href="#how"><span class="tr">Nasıl çalışır</span><span class="en">How it works</span></a>
+      <a href="#tokens"><span class="tr">Token tasarrufu</span><span class="en">Token saving</span></a>
+      <a href="#security"><span class="tr">Güvenlik</span><span class="en">Security</span></a>
+      <a href="#usage"><span class="tr">Kullanım</span><span class="en">Usage</span></a>
+    </div>
+    <div class="spacer"></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-set="tr" aria-pressed="true">TR</button><button data-set="en" aria-pressed="false">EN</button>
+    </div>
+    <a class="btn sm" href="https://github.com/emrebayrakk/diffmind" aria-label="GitHub">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.3 1.9 1.3 1.1 1.9 2.9 1.3 3.6 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+      GitHub
+    </a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill"><span class="dot"></span><b>v0.2.0</b>
+      <span class="tr">Proje kuralları · çoklu prompt · dinamik efor · proje hafızası</span>
+      <span class="en">Project rules · multi-prompt · dynamic effort · project memory</span>
+    </span>
+    <h1>
+      <span class="tr">Kod incelemesi, <span class="grad">kendi bilgisayarınızda</span>.</span>
+      <span class="en">AI code review that <span class="grad">runs on your machine</span>.</span>
+    </h1>
+    <p class="lead">
+      <span class="tr">DiffMind, GitHub pull request ve GitLab merge request'lerinizi seçtiğiniz yapay zekâ ile inceleyen, yerel öncelikli bir masaüstü uygulamasıdır. Kimlik bilgileri işletim sisteminin kimlik deposunda kalır; siz onaylamadan hiçbir yorum yayınlanmaz.</span>
+      <span class="en">DiffMind is a local-first desktop app that reviews your GitHub pull requests and GitLab merge requests with the AI you choose. Credentials stay in your OS keyring, and nothing is published without your approval.</span>
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/emrebayrakk/diffmind/releases/latest">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/></svg>
+        <span class="tr">Windows için indir</span><span class="en">Download for Windows</span>
+      </a>
+      <a class="btn" href="#how"><span class="tr">Nasıl çalıştığını gör</span><span class="en">See how it works</span></a>
+    </div>
+    <div class="meta"><span class="tr">Ücretsiz ve açık kaynak · Tauri 2 + Rust + React · ~4 MB kurulum</span><span class="en">Free and open source · Tauri 2 + Rust + React · ~4 MB installer</span></div>
+    <div class="providers">
+      <span class="chip">Claude Code</span><span class="chip">Gemini CLI</span><span class="chip">Codex CLI</span><span class="chip">OpenAI</span><span class="chip">Anthropic</span><span class="chip">Gemini API</span><span class="chip">OpenAI-compatible</span><span class="chip l">Ollama</span><span class="chip l">LM Studio</span>
+    </div>
+
+    <div class="shot">
+      <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img id="shot" src="screenshots/review-tr.png" alt="DiffMind review workspace" width="1600" height="1000" /></div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-shot="review" aria-selected="true"><span class="tr">İnceleme</span><span class="en">Review</span></button>
+        <button role="tab" data-shot="dashboard" aria-selected="false"><span class="tr">Kontrol paneli</span><span class="en">Dashboard</span></button>
+        <button role="tab" data-shot="pull-requests" aria-selected="false">Pull requests</button>
+        <button role="tab" data-shot="automation" aria-selected="false"><span class="tr">Otomasyon</span><span class="en">Automation</span></button>
+        <button role="tab" data-shot="ai" aria-selected="false"><span class="tr">Yapay zekâ</span><span class="en">AI providers</span></button>
+        <button role="tab" data-shot="project" aria-selected="false"><span class="tr">Proje</span><span class="en">Project</span></button>
+        <button role="tab" data-shot="privacy" aria-selected="false"><span class="tr">Gizlilik</span><span class="en">Privacy</span></button>
+        <button role="tab" data-shot="dashboard-light" aria-selected="false"><span class="tr">Açık tema</span><span class="en">Light theme</span></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- WHY -->
+<section id="why">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Projenin amacı</span><span class="en">Purpose</span></div>
+      <h2><span class="tr">Yapay zekâ incelemesi, kontrolü kaybetmeden.</span><span class="en">AI review, without giving up control.</span></h2>
+      <p class="sub"><span class="tr">Bulut tabanlı inceleme botları kodunuzu üçüncü taraf sunuculara gönderir, PR'a doğrudan yorum yağdırır ve her seferinde tüm projeyi baştan okur. DiffMind bu üç sorunu tersine çevirir.</span><span class="en">Hosted review bots send your code to third-party servers, flood the PR with comments, and re-read the whole project every time. DiffMind flips all three.</span></p>
+    </div>
+    <div class="problem">
+      <div class="card reveal">
+        <span class="tag bad"><span class="tr">Tipik bot</span><span class="en">Typical bot</span></span>
+        <ul>
+          <li><span class="tr">Kod ve token'lar SaaS sunucusunda</span><span class="en">Code and tokens live on a SaaS server</span></li>
+          <li><span class="tr">Model seçimi yok, yerel model yok</span><span class="en">No model choice, no local models</span></li>
+          <li><span class="tr">Yorumlar otomatik ve filtresiz gider</span><span class="en">Comments go out automatically, unfiltered</span></li>
+          <li><span class="tr">Satır numaraları kayar, yorumlar yanlış yere düşer</span><span class="en">Line numbers drift, comments land on the wrong line</span></li>
+          <li><span class="tr">Her incelemede proje baştan anlatılır → token israfı</span><span class="en">The project is re-explained every review → wasted tokens</span></li>
+        </ul>
+      </div>
+      <div class="card reveal" style="border-color: rgba(124,242,196,.3)">
+        <span class="tag good">DiffMind</span>
+        <ul>
+          <li><span class="tr">Uygulama, veritabanı ve sırlar sizin bilgisayarınızda</span><span class="en">App, database and secrets stay on your computer</span></li>
+          <li><span class="tr">CLI ajanları, API'ler veya tamamen çevrimdışı yerel modeller</span><span class="en">CLI agents, APIs, or fully offline local models</span></li>
+          <li><span class="tr">Varsayılan olarak manuel onay; asla approve/merge yok</span><span class="en">Manual approval by default; never approves or merges</span></li>
+          <li><span class="tr">Her bulgu gerçek diff satırına karşı doğrulanır</span><span class="en">Every finding is validated against a real diff line</span></li>
+          <li><span class="tr">Proje hafızası, artımlı inceleme ve dinamik efor</span><span class="en">Project memory, incremental review and dynamic effort</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="wrap">
+    <div class="head c reveal">
+      <div class="eyebrow"><span class="tr">Öne çıkanlar</span><span class="en">Highlights</span></div>
+      <h2><span class="tr">Ekiplerin gerçekten ihtiyaç duyduğu her şey</span><span class="en">Everything a team actually needs</span></h2>
+    </div>
+    <div class="grid g3">
+      <div class="card big reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3><span class="tr">Yerel öncelikli ve güvenli</span><span class="en">Local-first and secure</span></h3>
+        <p><span class="tr">Token'lar yalnızca işletim sisteminin kimlik deposunda tutulur, arayüze hiç gelmez. CLI ajanları kabuk olmadan, salt-okunur modda, boş bir geçici klasörde ve izinli ortam değişkenleriyle çalışır. Katı yerel modda uzak sağlayıcılar Rust tarafında engellenir.</span><span class="en">Tokens live only in the OS keyring and never reach the UI. CLI agents run without a shell, read-only, in an empty temp folder with an allowlisted environment. Strict local mode blocks remote providers in the Rust core.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
+        <h3><span class="tr">İstediğiniz yapay zekâ</span><span class="en">Any AI you like</span></h3>
+        <p><span class="tr">Claude Code, Gemini, Codex CLI; OpenAI, Anthropic, Gemini API; Ollama ve LM Studio ile tamamen çevrimdışı.</span><span class="en">Claude Code, Gemini, Codex CLIs; OpenAI, Anthropic, Gemini APIs; fully offline with Ollama and LM Studio.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div>
+        <h3><span class="tr">Otomasyon</span><span class="en">Automation</span></h3>
+        <p><span class="tr">Yeni PR/MR ve commit'leri yoklar, parmak iziyle tekrarları önler, kalıcı kuyrukta işler; uygulama kapansa bile kaldığı yerden devam eder.</span><span class="en">Polls new PRs/MRs and commits, de-duplicates by fingerprint, processes a durable queue and resumes after restarts.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="17" r="3"/><path d="M9 9l2 5M15 9l-2 5"/></svg></div>
+        <h3><span class="tr">Çoklu ajan ve çoklu prompt</span><span class="en">Multi-agent & multi-prompt</span></h3>
+        <p><span class="tr">Aynı değişikliği birden fazla modelle ya da güvenlik, performans, mimari gibi birden fazla promptla inceleyin; bulgular birleştirilir.</span><span class="en">Review one change with several models or several prompts (security, performance, architecture…); findings are merged.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg></div>
+        <h3><span class="tr">Proje bazlı kurallar</span><span class="en">Per-project rules</span></h3>
+        <p><span class="tr">Ekip kuralları, inceleme profilleri, dosya filtreleri, eşikler ve branch/etiket/dosyaya göre profil kuralları.</span><span class="en">Team rules, review profiles, file filters, thresholds and profile rules by branch, label or file.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div>
+        <h3><span class="tr">Minimum token</span><span class="en">Minimal tokens</span></h3>
+        <p><span class="tr">Dinamik efor, proje hafızası, artımlı inceleme, sıkıştırılmış prompt ve önbellekleme.</span><span class="en">Dynamic effort, project memory, incremental review, compressed prompts and caching.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><path d="M5 8h14M5 8a7 7 0 0 0 14 0M12 15v6"/><path d="M3 4h18"/></svg></div>
+        <h3><span class="tr">Doğru satıra yorum</span><span class="en">Comments on the right line</span></h3>
+        <p><span class="tr">Bulgular diff'teki gerçek satırlara eşlenir; eşlenemeyenler genel yorum olur. Eski SHA ve mükerrer yorum yayınlanmaz.</span><span class="en">Findings map to real diff lines; unmappable ones become general comments. Stale SHAs and duplicates are refused.</span></p>
+      </div>
+      <div class="card reveal">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="url(#g)" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div>
+        <h3><span class="tr">Türkçe ve İngilizce</span><span class="en">Turkish & English</span></h3>
+        <p><span class="tr">Arayüz, hata mesajları ve yapay zekânın yazdığı yorumlar seçilen dilde. Proje başına farklı dil seçilebilir.</span><span class="en">UI, error messages and AI-written comments in your language, configurable per project.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="how">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Mimari</span><span class="en">Architecture</span></div>
+      <h2><span class="tr">Teknik olarak nasıl çalışır?</span><span class="en">How does it work technically?</span></h2>
+      <p class="sub"><span class="tr">İnce bir React arayüzü, tüm mantığı taşıyan bir Rust çekirdeğiyle yalnızca Tauri IPC üzerinden konuşur. Arayüzün ağa doğrudan erişimi yoktur (CSP: yalnızca ipc).</span><span class="en">A thin React UI talks to a Rust core that holds all logic, only through Tauri IPC. The UI has no direct network access (CSP: ipc only).</span></p>
+    </div>
+    <div class="diagram reveal">
+      <svg viewBox="0 0 1100 520" role="img" aria-label="Architecture diagram">
+        <!-- columns -->
+        <rect x="10" y="20" width="230" height="480" rx="18" fill="#0f131d" stroke="#232838"/>
+        <text x="30" y="52" font-size="12" fill="#6b7489" style="font-family:var(--mono);letter-spacing:.12em">FRONTEND</text>
+        <text x="30" y="78" font-size="19" font-weight="700">React 19 + Vite</text>
+        <g font-size="13.5">
+          <rect x="30" y="100" width="190" height="42" rx="10" fill="#171b27" stroke="#2e3448"/><text x="46" y="126" class="tr">Sayfalar ve diff görüntüleyici</text><text x="46" y="126" class="en">Pages &amp; diff viewer</text>
+          <rect x="30" y="152" width="190" height="42" rx="10" fill="#171b27" stroke="#2e3448"/><text x="46" y="178">Zustand store</text>
+          <rect x="30" y="204" width="190" height="42" rx="10" fill="#171b27" stroke="#2e3448"/><text x="46" y="230" class="tr">i18n (TR / EN)</text><text x="46" y="230" class="en">i18n (TR / EN)</text>
+          <rect x="30" y="256" width="190" height="42" rx="10" fill="#171b27" stroke="#2e3448"/><text x="46" y="282">Tailwind 4</text>
+        </g>
+        <text x="30" y="340" font-size="12.5" fill="#a3abbe" class="tr">Sır görmez, ağa çıkmaz.</text>
+        <text x="30" y="340" font-size="12.5" fill="#a3abbe" class="en">Never sees secrets, no network.</text>
+
+        <!-- IPC -->
+        <rect x="262" y="210" width="96" height="100" rx="14" fill="url(#g)" opacity=".14" stroke="#4b8cff"/>
+        <text x="310" y="252" font-size="14" font-weight="700" text-anchor="middle">Tauri</text>
+        <text x="310" y="272" font-size="14" font-weight="700" text-anchor="middle">IPC</text>
+        <path d="M240 260h20" stroke="#4b5675" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M358 260h22" stroke="#4b5675" stroke-width="2" marker-end="url(#arr)"/>
+
+        <!-- core -->
+        <rect x="382" y="20" width="440" height="480" rx="18" fill="#0f131d" stroke="#4b8cff" stroke-opacity=".5"/>
+        <text x="402" y="52" font-size="12" fill="#6b7489" style="font-family:var(--mono);letter-spacing:.12em">RUST CORE · diffmind-core</text>
+        <text x="402" y="78" font-size="19" font-weight="700" class="tr">Tüm mantık burada</text>
+        <text x="402" y="78" font-size="19" font-weight="700" class="en">All logic lives here</text>
+        <g font-size="13">
+          <rect x="402" y="98" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="416" y="122" font-weight="700">automation</text><text x="416" y="142" fill="#a3abbe" class="tr">yoklama · kuyruk · çalıştırıcı</text><text x="416" y="142" fill="#a3abbe" class="en">poller · queue · runner</text>
+          <rect x="606" y="98" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="620" y="122" font-weight="700">review engine</text><text x="620" y="142" fill="#a3abbe" class="tr">efor · parçalama · doğrulama</text><text x="620" y="142" fill="#a3abbe" class="en">effort · chunk · validate</text>
+          <rect x="402" y="166" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="416" y="190" font-weight="700">diff</text><text x="416" y="210" fill="#a3abbe" class="tr">ayrıştırıcı · filtre · satır eşleme</text><text x="416" y="210" fill="#a3abbe" class="en">parser · filter · line map</text>
+          <rect x="606" y="166" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="620" y="190" font-weight="700">prompt</text><text x="620" y="210" fill="#a3abbe" class="tr">katmanlar · sıkıştırma</text><text x="620" y="210" fill="#a3abbe" class="en">layers · compression</text>
+          <rect x="402" y="234" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="416" y="258" font-weight="700">memory</text><text x="416" y="278" fill="#a3abbe" class="tr">proje özeti · reddedilenler</text><text x="416" y="278" fill="#a3abbe" class="en">project digest · rejections</text>
+          <rect x="606" y="234" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="620" y="258" font-weight="700">publishing</text><text x="620" y="278" fill="#a3abbe" class="tr">politika · SHA · tekrar kontrolü</text><text x="620" y="278" fill="#a3abbe" class="en">policy · SHA · de-dupe</text>
+          <rect x="402" y="302" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="416" y="326" font-weight="700">hosting</text><text x="416" y="346" fill="#a3abbe">GitHub · GitLab</text>
+          <rect x="606" y="302" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="620" y="326" font-weight="700">ai</text><text x="620" y="346" fill="#a3abbe">CLI · API · local</text>
+          <rect x="402" y="370" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="416" y="394" font-weight="700">security</text><text x="416" y="414" fill="#a3abbe" class="tr">gizlilik modu · onay</text><text x="416" y="414" fill="#a3abbe" class="en">privacy mode · consent</text>
+          <rect x="606" y="370" width="196" height="58" rx="11" fill="#171b27" stroke="#2e3448"/><text x="620" y="394" font-weight="700">i18n</text><text x="620" y="414" fill="#a3abbe" class="tr">mesaj ve yorum dili</text><text x="620" y="414" fill="#a3abbe" class="en">messages &amp; comments</text>
+        </g>
+        <rect x="402" y="440" width="400" height="44" rx="11" fill="#0b2a22" stroke="#7cf2c4" stroke-opacity=".5"/>
+        <text x="602" y="467" font-size="13.5" text-anchor="middle" fill="#7cf2c4">SQLite (sqlx) · OS keyring (Windows Credential Manager)</text>
+
+        <!-- externals -->
+        <rect x="870" y="40" width="220" height="130" rx="16" fill="#0f131d" stroke="#232838"/>
+        <text x="890" y="70" font-size="12" fill="#6b7489" style="font-family:var(--mono);letter-spacing:.12em">HOSTING</text>
+        <text x="890" y="100" font-size="15" font-weight="700">GitHub REST API</text>
+        <text x="890" y="126" font-size="15" font-weight="700">GitLab REST API</text>
+        <text x="890" y="152" font-size="12.5" fill="#a3abbe" class="tr">PAT · ETag · yalnızca COMMENT</text>
+        <text x="890" y="152" font-size="12.5" fill="#a3abbe" class="en">PAT · ETag · COMMENT only</text>
+
+        <rect x="870" y="196" width="220" height="150" rx="16" fill="#0f131d" stroke="#232838"/>
+        <text x="890" y="226" font-size="12" fill="#6b7489" style="font-family:var(--mono);letter-spacing:.12em">AI</text>
+        <text x="890" y="254" font-size="14">Claude Code · Gemini · Codex</text>
+        <text x="890" y="278" font-size="14">OpenAI · Anthropic · Gemini</text>
+        <text x="890" y="302" font-size="14">OpenAI-compatible</text>
+        <text x="890" y="330" font-size="14" fill="#7cf2c4">Ollama · LM Studio</text>
+
+        <rect x="870" y="372" width="220" height="112" rx="16" fill="#0f131d" stroke="#232838"/>
+        <text x="890" y="402" font-size="12" fill="#6b7489" style="font-family:var(--mono);letter-spacing:.12em">LOCAL</text>
+        <text x="890" y="430" font-size="14" class="tr">Yerel git depoları (git2)</text>
+        <text x="890" y="430" font-size="14" class="en">Local git repos (git2)</text>
+        <text x="890" y="456" font-size="12.5" fill="#a3abbe" class="tr">staged · uncommitted · branch</text>
+        <text x="890" y="456" font-size="12.5" fill="#a3abbe" class="en">staged · uncommitted · branch</text>
+
+        <path class="flow" d="M802 330 C 840 330, 840 110, 866 110" fill="none" stroke="#4b8cff" stroke-width="2" marker-end="url(#arr)"/>
+        <path class="flow" d="M802 330 C 840 330, 840 270, 866 270" fill="none" stroke="#7cf2c4" stroke-width="2" marker-end="url(#arrM)"/>
+        <path class="flow" d="M802 330 C 840 330, 840 428, 866 428" fill="none" stroke="#4b8cff" stroke-width="2" marker-end="url(#arr)"/>
+      </svg>
+      <div class="legend">
+        <span style="--c:#4b8cff" class="tr">HTTPS (rustls) / git2</span><span style="--c:#4b8cff" class="en">HTTPS (rustls) / git2</span>
+        <span style="--c:#7cf2c4" class="tr">Yapay zekâ: kabuksuz süreç veya HTTP</span><span style="--c:#7cf2c4" class="en">AI: shell-less process or HTTP</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="pipeline">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">İnceleme hattı</span><span class="en">Review pipeline</span></div>
+      <h2><span class="tr">Bir PR'dan doğrulanmış yorumlara</span><span class="en">From a PR to validated comments</span></h2>
+      <p class="sub"><span class="tr">Her inceleme aynı 10 adımdan geçer. Yapay zekânın çıktısına körü körüne güvenilmez: şemaya uymayan cevap onarılır, var olmayan satıra işaret eden bulgu elenir.</span><span class="en">Every review goes through the same 10 steps. AI output is never trusted blindly: invalid JSON is repaired, findings pointing to non-existent lines are dropped.</span></p>
+    </div>
+    <div class="pipe">
+      <div class="step reveal"><h4><span class="tr">Getir</span><span class="en">Fetch</span></h4><p><span class="tr">PR/MR, diff, commit'ler ve gerekirse çevre kod.</span><span class="en">PR/MR, diff, commits and surrounding code if needed.</span></p></div>
+      <div class="step reveal hl"><h4><span class="tr">Artımlı</span><span class="en">Incremental</span></h4><p><span class="tr">Son incelemeden beri değişmeyen dosyalar atlanır.</span><span class="en">Files unchanged since the last review are skipped.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Filtrele</span><span class="en">Filter</span></h4><p><span class="tr">node_modules, lock, üretilmiş ve ikili dosyalar dışarıda.</span><span class="en">node_modules, lock, generated and binary files out.</span></p></div>
+      <div class="step reveal hl"><h4><span class="tr">Efor seç</span><span class="en">Pick effort</span></h4><p><span class="tr">Boyut + risk sinyalleri → düşük / orta / yüksek.</span><span class="en">Size + risk signals → low / medium / high.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Parçala</span><span class="en">Chunk</span></h4><p><span class="tr">Bağlam penceresine göre bütçeli parçalar.</span><span class="en">Budgeted chunks sized to the context window.</span></p></div>
+      <div class="step reveal hl"><h4>Prompt</h4><p><span class="tr">Güvenlik → kurallar → promptlar → hafıza → diff.</span><span class="en">Safety → rules → prompts → memory → diff.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Yapay zekâ</span><span class="en">AI</span></h4><p><span class="tr">Sağlayıcı(lar) paralel; efor ve çıktı limiti iletilir.</span><span class="en">Provider(s) in parallel; effort and output limit passed.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Ayrıştır + onar</span><span class="en">Parse + repair</span></h4><p><span class="tr">Sıkı JSON sözleşmesi, en fazla 2 onarım denemesi.</span><span class="en">Strict JSON contract, up to 2 repair attempts.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Doğrula</span><span class="en">Validate</span></h4><p><span class="tr">Dosya/satır, eşikler, reddedilenler, tekrarlar.</span><span class="en">File/line, thresholds, rejections, duplicates.</span></p></div>
+      <div class="step reveal"><h4><span class="tr">Onayla + yayınla</span><span class="en">Approve + publish</span></h4><p><span class="tr">Satır içi COMMENT; SHA yeniden kontrol edilir.</span><span class="en">Inline COMMENT; head SHA re-checked.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- TOKENS -->
+<section id="tokens">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Minimum token</span><span class="en">Minimal tokens</span></div>
+      <h2><span class="tr">Değişikliğin gerektirdiği kadar, fazlası değil.</span><span class="en">Only what the change needs, nothing more.</span></h2>
+      <p class="sub"><span class="tr">Örnek: 40 dosyalık bir PR'a 3 dosyalık yeni bir commit gelir. Her katman modele gidecek bağlamı küçültür.</span><span class="en">Example: a 40-file PR receives a new 3-file commit. Each layer shrinks the context sent to the model.</span></p>
+    </div>
+    <div class="diagram reveal" style="padding:30px">
+      <div class="funnel" id="funnel">
+        <div class="fl"><div class="lbl"><span class="tr">Ham PR bağlamı</span><span class="en">Raw PR context</span><small><span class="tr">tüm dosyalar + yapı + uzun prompt</span><span class="en">all files + structure + long prompt</span></small></div><div class="bar2"><i data-w="100"></i></div><div class="num">100%</div></div>
+        <div class="fl"><div class="lbl"><span class="tr">Artımlı inceleme</span><span class="en">Incremental review</span><small><span class="tr">yalnızca yeni değişen dosyalar</span><span class="en">only newly changed files</span></small></div><div class="bar2"><i data-w="34"></i></div><div class="num">−66%</div></div>
+        <div class="fl"><div class="lbl"><span class="tr">Proje hafızası</span><span class="en">Project memory</span><small><span class="tr">yapı yerine ≤1.400 karakter özet</span><span class="en">≤1,400-char digest instead of structure</span></small></div><div class="bar2"><i data-w="24"></i></div><div class="num">−10%</div></div>
+        <div class="fl"><div class="lbl"><span class="tr">Dinamik efor</span><span class="en">Dynamic effort</span><small><span class="tr">düşük eforda yalnızca diff, küçük çıktı</span><span class="en">diff-only and small output on low</span></small></div><div class="bar2"><i data-w="17"></i></div><div class="num">−7%</div></div>
+        <div class="fl"><div class="lbl"><span class="tr">Sıkıştırılmış prompt</span><span class="en">Compressed prompt</span><small><span class="tr">%40 küçük sistem promptu, tek numaralı satırlar</span><span class="en">40% smaller system prompt, one-number rows</span></small></div><div class="bar2"><i data-w="12"></i></div><div class="num">≈12%</div></div>
+      </div>
+      <p style="margin:18px 0 0;font-size:12.5px;color:var(--faint)"><span class="tr">Yüzdeler bu örnek senaryo için temsilîdir; gerçek değerler her incelemenin özetinde gösterilir.</span><span class="en">Percentages are illustrative for this scenario; real numbers are shown in each review's summary.</span></p>
+    </div>
+
+    <div class="effort">
+      <div class="card reveal"><div class="lvl"><i class="on"></i><i></i><i></i></div><h3><span class="tr">Düşük</span><span class="en">Low</span></h3>
+        <p><span class="tr">Yalnızca doküman/stil/lock dosyaları ya da ≤60 satırlık risksiz değişiklik.</span><span class="en">Only docs/style/lock files, or a risk-free change of ≤60 lines.</span></p>
+        <dl class="kv"><dt><span class="tr">Kapsam</span><span class="en">Scope</span></dt><dd>diff only</dd><dt><span class="tr">Çıktı</span><span class="en">Output</span></dt><dd>2048 tok</dd><dt><span class="tr">Model</span><span class="en">Model</span></dt><dd>light (opt.)</dd></dl></div>
+      <div class="card reveal"><div class="lvl"><i class="on"></i><i class="on"></i><i></i></div><h3><span class="tr">Orta</span><span class="en">Medium</span></h3>
+        <p><span class="tr">Varsayılan: orta boyutlu, birkaç risk sinyali olan değişiklikler.</span><span class="en">Default: medium-sized changes with few risk signals.</span></p>
+        <dl class="kv"><dt><span class="tr">Kapsam</span><span class="en">Scope</span></dt><dd>surrounding</dd><dt><span class="tr">Çıktı</span><span class="en">Output</span></dt><dd>4096 tok</dd><dt><span class="tr">Derinlik</span><span class="en">Depth</span></dt><dd>standard</dd></dl></div>
+      <div class="card reveal"><div class="lvl"><i class="on"></i><i class="on"></i><i class="on"></i></div><h3><span class="tr">Yüksek</span><span class="en">High</span></h3>
+        <p><span class="tr">auth, SQL, kripto, ödeme, migration, eşzamanlılık gibi riskli değişiklikler.</span><span class="en">Risky changes: auth, SQL, crypto, payments, migrations, concurrency.</span></p>
+        <dl class="kv"><dt><span class="tr">Kapsam</span><span class="en">Scope</span></dt><dd>full file</dd><dt><span class="tr">Çıktı</span><span class="en">Output</span></dt><dd>8192 tok</dd><dt>CLI</dt><dd>--effort high</dd></dl></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi reveal"><b class="grad">−40%</b><span><span class="tr">sabit sistem promptu</span><span class="en">fixed system prompt</span></span></div>
+      <div class="kpi reveal"><b class="grad">13 → 3</b><span><span class="tr">diff satırı başına önek karakteri</span><span class="en">prefix chars per diff row</span></span></div>
+      <div class="kpi reveal"><b class="grad">1×</b><span><span class="tr">proje yapısı analizi (7 günde bir)</span><span class="en">structure analysis (every 7 days)</span></span></div>
+      <div class="kpi reveal"><b class="grad">0</b><span><span class="tr">değişmeyen dosyalar için yapay zekâ çağrısı</span><span class="en">AI calls for unchanged files</span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- AUTOMATION / PUBLISH -->
+<section id="security">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Otomasyon ve yayınlama</span><span class="en">Automation & publishing</span></div>
+      <h2><span class="tr">Yorumlar otomatik mi gider? Siz karar verirsiniz.</span><span class="en">Do comments go out automatically? You decide.</span></h2>
+    </div>
+    <div class="diagram reveal">
+      <svg viewBox="0 0 1100 230" role="img" aria-label="Automation flow">
+        <g font-size="14">
+          <rect x="10" y="70" width="160" height="84" rx="14" fill="#171b27" stroke="#2e3448"/>
+          <text x="90" y="104" text-anchor="middle" font-weight="700" class="tr">Yoklama</text><text x="90" y="104" text-anchor="middle" font-weight="700" class="en">Poll</text>
+          <text x="90" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="tr">2–30 dk · ETag</text><text x="90" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="en">2–30 min · ETag</text>
+
+          <rect x="220" y="70" width="170" height="84" rx="14" fill="#171b27" stroke="#2e3448"/>
+          <text x="305" y="104" text-anchor="middle" font-weight="700" class="tr">Olay + parmak izi</text><text x="305" y="104" text-anchor="middle" font-weight="700" class="en">Event + fingerprint</text>
+          <text x="305" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="tr">tetikleyiciler · tekrar yok</text><text x="305" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="en">triggers · no repeats</text>
+
+          <rect x="440" y="70" width="160" height="84" rx="14" fill="#171b27" stroke="#2e3448"/>
+          <text x="520" y="104" text-anchor="middle" font-weight="700" class="tr">Kalıcı kuyruk</text><text x="520" y="104" text-anchor="middle" font-weight="700" class="en">Durable queue</text>
+          <text x="520" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5">SQLite · retry</text>
+
+          <rect x="650" y="70" width="150" height="84" rx="14" fill="url(#g)" opacity=".15" stroke="#4b8cff"/>
+          <text x="725" y="104" text-anchor="middle" font-weight="700" class="tr">İnceleme</text><text x="725" y="104" text-anchor="middle" font-weight="700" class="en">Review</text>
+          <text x="725" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="tr">10 adımlı hat</text><text x="725" y="128" text-anchor="middle" fill="#a3abbe" font-size="12.5" class="en">10-step pipeline</text>
+
+          <rect x="850" y="10" width="240" height="56" rx="12" fill="#171b27" stroke="#2e3448"/>
+          <text x="866" y="35" font-weight="700" class="tr">Manuel (varsayılan)</text><text x="866" y="35" font-weight="700" class="en">Manual (default)</text>
+          <text x="866" y="55" fill="#a3abbe" font-size="12.5" class="tr">siz onaylayınca yayınlanır</text><text x="866" y="55" fill="#a3abbe" font-size="12.5" class="en">published when you approve</text>
+          <rect x="850" y="84" width="240" height="56" rx="12" fill="#171b27" stroke="#2e3448"/>
+          <text x="866" y="109" font-weight="700" class="tr">Seçici</text><text x="866" y="109" font-weight="700" class="en">Selective</text>
+          <text x="866" y="129" fill="#a3abbe" font-size="12.5" class="tr">önem + güven eşiğine göre</text><text x="866" y="129" fill="#a3abbe" font-size="12.5" class="en">by severity + confidence</text>
+          <rect x="850" y="158" width="240" height="56" rx="12" fill="#171b27" stroke="#2e3448"/>
+          <text x="866" y="183" font-weight="700" class="tr">Tam otomatik</text><text x="866" y="183" font-weight="700" class="en">Full auto</text>
+          <text x="866" y="203" fill="#a3abbe" font-size="12.5" class="tr">açık onay gerekir · limitli</text><text x="866" y="203" fill="#a3abbe" font-size="12.5" class="en">explicit acknowledgement · capped</text>
+        </g>
+        <path class="flow" d="M170 112h46" stroke="#4b8cff" stroke-width="2" marker-end="url(#arr)"/>
+        <path class="flow" d="M390 112h46" stroke="#4b8cff" stroke-width="2" marker-end="url(#arr)"/>
+        <path class="flow" d="M600 112h46" stroke="#4b8cff" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M800 112 C 825 112, 825 38, 846 38" fill="none" stroke="#7cf2c4" stroke-width="2" marker-end="url(#arrM)"/>
+        <path d="M800 112h46" fill="none" stroke="#4b5675" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M800 112 C 825 112, 825 186, 846 186" fill="none" stroke="#4b5675" stroke-width="2" marker-end="url(#arr)"/>
+      </svg>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card reveal"><h3 style="margin-top:0"><span class="tr">Asla approve / merge yok</span><span class="en">Never approve / merge</span></h3><p><span class="tr">DiffMind yalnızca COMMENT türünde inceleme yayınlar; "değişiklik iste", onay veya birleştirme yapmaz.</span><span class="en">DiffMind only posts COMMENT reviews; it never requests changes, approves or merges.</span></p></div>
+      <div class="card reveal"><h3 style="margin-top:0"><span class="tr">Eski SHA koruması</span><span class="en">Stale-SHA guard</span></h3><p><span class="tr">Yayından hemen önce PR head'i yeniden kontrol edilir; değiştiyse yayın reddedilir. Mükerrer yorumlar atlanır.</span><span class="en">The PR head is re-checked right before publishing; if it moved, publishing is refused. Duplicates are skipped.</span></p></div>
+      <div class="card reveal"><h3 style="margin-top:0"><span class="tr">Komut enjeksiyonuna karşı</span><span class="en">Prompt-injection hardened</span></h3><p><span class="tr">PR açıklaması ve kod "güvenilmeyen" etiketleri içinde gönderilir; model içlerindeki talimatları yok sayar, depo kodu asla çalıştırılmaz.</span><span class="en">PR text and code are wrapped as untrusted; the model ignores instructions inside, and repository code is never executed.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- USAGE -->
+<section id="usage">
+  <div class="wrap">
+    <div class="head reveal">
+      <div class="eyebrow"><span class="tr">Kullanım</span><span class="en">Usage</span></div>
+      <h2><span class="tr">Dört adımda ilk inceleme</span><span class="en">Your first review in four steps</span></h2>
+    </div>
+    <div class="steps">
+      <div class="card reveal"><div class="num-c">1</div><h3><span class="tr">Kur</span><span class="en">Install</span></h3><p><span class="tr">Releases sayfasından <span class="mono">DiffMind_x64-setup.exe</span> dosyasını indirip çalıştırın.</span><span class="en">Download and run <span class="mono">DiffMind_x64-setup.exe</span> from Releases.</span></p></div>
+      <div class="card reveal"><div class="num-c">2</div><h3><span class="tr">Bağlan</span><span class="en">Connect</span></h3><p><span class="tr">Ayarlar → Bağlantılar'dan GitHub/GitLab token'ını girin; kimlik deposuna kaydedilir.</span><span class="en">Add a GitHub/GitLab token in Settings → Connections; it goes to the keyring.</span></p></div>
+      <div class="card reveal"><div class="num-c">3</div><h3><span class="tr">Yapay zekâ ekle</span><span class="en">Add an AI</span></h3><p><span class="tr">Yüklü Claude Code / Gemini / Codex otomatik bulunur; ya da API anahtarı veya Ollama ekleyin.</span><span class="en">Installed Claude Code / Gemini / Codex are detected; or add an API key or Ollama.</span></p></div>
+      <div class="card reveal"><div class="num-c">4</div><h3><span class="tr">İncele</span><span class="en">Review</span></h3><p><span class="tr">Depoyu içe aktarın, bir PR açın, "Yapay zekâ incelemesi"ne basın; bulguları onaylayıp yayınlayın.</span><span class="en">Import a repo, open a PR, hit "AI review", then approve and publish findings.</span></p></div>
+    </div>
+<pre class="code"><span class="c"># <span class="tr">Kaynaktan derleme</span><span class="en">Build from source</span></span>
+<span class="k">git</span> clone https://github.com/emrebayrakk/diffmind
+<span class="k">cd</span> diffmind
+<span class="k">npm</span> install
+<span class="k">npm</span> run tauri dev     <span class="c"># <span class="tr">geliştirme</span><span class="en">development</span></span>
+<span class="k">npm</span> run tauri build   <span class="c"># <span class="tr">NSIS kurulum dosyası</span><span class="en">NSIS installer</span></span></pre>
+
+    <div class="head reveal" style="margin-top:72px;margin-bottom:20px">
+      <div class="eyebrow"><span class="tr">Teknoloji</span><span class="en">Tech stack</span></div>
+    </div>
+    <div class="stack reveal">
+      <span class="chip">Tauri 2</span><span class="chip">Rust</span><span class="chip">tokio</span><span class="chip">sqlx + SQLite</span><span class="chip">keyring</span><span class="chip">reqwest (rustls)</span><span class="chip">git2</span><span class="chip">React 19</span><span class="chip">Vite</span><span class="chip">Tailwind 4</span><span class="chip">Zustand</span><span class="chip">framer-motion</span><span class="chip">vitest</span><span class="chip">wiremock</span>
+    </div>
+
+    <div class="final reveal">
+      <h2 style="margin-top:0"><span class="tr">Kodunuz sizde kalsın.</span><span class="en">Keep your code yours.</span></h2>
+      <p class="sub" style="margin:0 auto 28px"><span class="tr">DiffMind'ı indirin, ilk PR'ınızı dakikalar içinde yerel olarak inceleyin.</span><span class="en">Download DiffMind and review your first PR locally in minutes.</span></p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/emrebayrakk/diffmind/releases/latest"><span class="tr">En son sürümü indir</span><span class="en">Download latest release</span></a>
+        <a class="btn" href="https://github.com/emrebayrakk/diffmind"><span class="tr">Kaynak kodu</span><span class="en">Source code</span></a>
+      </div>
+    </div>
+
+    <footer>
+      <span>DiffMind · <span class="tr">Yerel öncelikli yapay zekâ kod incelemesi</span><span class="en">Local-first AI code review</span></span>
+      <span><a href="https://github.com/emrebayrakk/diffmind/blob/main/docs/ARCHITECTURE.md">Architecture</a> · <a href="https://github.com/emrebayrakk/diffmind/blob/main/docs/SECURITY.md">Security</a> · <a href="https://github.com/emrebayrakk/diffmind/releases">Releases</a></span>
+    </footer>
+  </div>
+</section>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var shotName = 'review';
+    function setLang(l) {
+      root.dataset.lang = l; root.lang = l;
+      document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.set === l)); });
+      try { localStorage.setItem('diffmind-site-lang', l); } catch (e) {}
+      updateShot();
+    }
+    function updateShot() {
+      var l = root.dataset.lang;
+      var file = shotName === 'dashboard-light' ? 'dashboard-light-' + l : shotName + '-' + l;
+      document.getElementById('shot').src = 'screenshots/' + file + '.png';
+    }
+    var saved = null; try { saved = localStorage.getItem('diffmind-site-lang'); } catch (e) {}
+    setLang(saved || ((navigator.language || 'tr').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en'));
+    document.querySelectorAll('.lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.set); }); });
+    document.querySelectorAll('.tabs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        shotName = b.dataset.shot;
+        document.querySelectorAll('.tabs button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); });
+        updateShot();
+      });
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in');
+        e.target.querySelectorAll('[data-w]').forEach(function (i) { i.style.width = i.dataset.w + '%'; });
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.15 });
+    document.querySelectorAll('.reveal').forEach(function (el) { io.observe(el); });
+  })();
+</script>
+</body>
+</html>
