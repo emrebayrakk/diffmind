@@ -12,6 +12,7 @@ pub mod events;
 pub mod hosting;
 pub mod i18n;
 pub mod localrepo;
+pub mod memory;
 pub mod models;
 pub mod process;
 pub mod prompt;

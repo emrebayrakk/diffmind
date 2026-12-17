@@ -63,6 +63,18 @@ Ardından her depo için incelemelerin nasıl yapılacağını ve yorumların na
   - Yapay zekâ bulguları, özetler ve PR/MR'a gönderilen yorumlar seçili dilde yazılır.
   - Proje bazında farklı bir dil seçilebilir.
 
+### Token tasarrufu ve proje bazlı kurallar
+
+| Özellik | Ne yapar |
+|---|---|
+| **Proje kuralları** | Ekip kuralları (ör. "repository dışında ham SQL yok") her incelemeye kısa bir katman olarak eklenir. |
+| **Birden fazla prompt** | Ana prompta ek promptlar seçilir: *Birleşik* (tek geçiş, en ucuz) veya *Ayrı geçişler* (prompt başına bir geçiş, bulgular birleştirilir). |
+| **Dinamik efor** | *Otomatik*: değişikliğin boyutu ve risk sinyallerine (auth, SQL, kripto, migration…) göre düşük/orta/yüksek seçilir. Kapsam, bağlam ve çıktı limiti buna göre ayarlanır. Claude Code `--effort`, Codex `model_reasoning_effort`; API'lerde isteğe bağlı. Düşük efor için ayrı bir hafif model tanımlanabilir. |
+| **Proje hafızası** | Proje yapısı (diller, framework'ler, klasör düzeni) bir kez çıkarılıp ~1.400 karakterlik bir özet olarak saklanır ve 7 günde bir yenilenir; her incelemede yeniden taranmaz. Ekip notları eklenebilir. |
+| **Artımlı inceleme** | Yeni commit'lerde yalnızca son incelemeden beri değişen dosyalar incelenir. |
+| **Reddedilenleri hatırlama** | Reddettiğiniz bulgular modele bildirilir; aynısı gelirse elenir. |
+| **Sıkıştırılmış prompt** | Sabit sistem promptu %40 küçüldü; diff satır başına tek numara taşır ve sabit kısım önbelleğe alınabilir (Anthropic prompt caching). Her incelemede efor, gerekçesi ve token kullanımı gösterilir. |
+
 ### Yorumlar otomatik gönderilir mi?
 
 **Varsayılan olarak hayır.** Analiz ve yayınlama birbirinden ayrı ayarlardır:
@@ -159,6 +171,18 @@ You then decide, per repository, how reviews run and how comments are published.
   - Turkish (default) and English.
   - AI findings, summaries and the comments posted to PRs/MRs are written in the selected language.
   - Each project can use a different language.
+
+### Token saving & per-project rules
+
+| Feature | What it does |
+|---|---|
+| **Project rules** | Team conventions (e.g. "no raw SQL outside repositories") are added to every review as a short layer. |
+| **Multiple prompts** | Pick extra prompts next to the main one: *Combined* (one pass, cheapest) or *Separate passes* (one pass per prompt, findings merged). |
+| **Dynamic effort** | *Auto* picks low/medium/high from change size and risk signals (auth, SQL, crypto, migrations…), and tunes scope, context and output limit to match. Claude Code `--effort`, Codex `model_reasoning_effort`; opt-in for APIs. An optional light model handles low-effort reviews. |
+| **Project memory** | The project structure (languages, frameworks, layout) is summarized once into a ~1,400-character digest, refreshed every 7 days, instead of being re-scanned on every review. Team notes can be added. |
+| **Incremental re-review** | After new commits, only files changed since the last review are analyzed. |
+| **Remember rejections** | Findings you rejected are listed for the model and dropped if repeated. |
+| **Compressed prompt** | The fixed system prompt is 40% smaller; diff rows carry one line number, and the stable part is cacheable (Anthropic prompt caching). Each review shows its effort, the reason and token usage. |
 
 ### Are comments posted automatically?
 

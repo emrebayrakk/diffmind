@@ -21,6 +21,8 @@ pub struct AiRequest {
     pub temperature: Option<f64>,
     /// Ask for a JSON object where the provider supports it.
     pub json: bool,
+    /// Desired reasoning effort; passed only to providers with a documented parameter.
+    pub effort: Option<crate::review::effort::Effort>,
 }
 
 #[derive(Debug, Clone)]

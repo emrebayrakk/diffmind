@@ -7,7 +7,8 @@ use super::validate::{validate, ValidationOptions};
 use crate::ai::{AiRequest, SharedAi};
 use crate::diff::chunker::{plan_chunks, ChunkOptions};
 use crate::diff::filter::{FileFilter, FilterDecision};
-use crate::models::{AgentReport, ContextScope, FileCoverage, Finding, FindingSource, ParsedDiff, ReviewIntensity, Severity};
+use super::effort::{decide, Effort};
+use crate::models::{AgentReport, ContextScope, EffortSetting, ExecutionMeta, FileCoverage, Finding, FindingSource, ParsedDiff, PromptMode, ReviewIntensity, Severity};
 use crate::prompt::{compose, repair_prompt, ComposeInput, ProjectReviewSettings, PromptContext};
 use crate::util::estimate_tokens;
 use crate::{AppError, Result};
@@ -21,7 +22,20 @@ pub struct ReviewInput {
     pub ctx: PromptContext,
     pub settings: ProjectReviewSettings,
     pub profile_instructions: Option<String>,
-    pub custom_prompt: Option<String>,
+    /// Selected prompts (name, content): main prompt first, then extra prompts.
+    pub prompts: Vec<(String, String)>,
+    pub prompt_mode: PromptMode,
+    pub project_rules: Option<String>,
+    /// Cached project structure summary + notes.
+    pub project_memory: Option<String>,
+    /// Previously rejected findings: (fingerprint, "title — path").
+    pub rejected: Vec<(String, String)>,
+    pub effort: EffortSetting,
+    /// Cheaper model for the primary provider when the effort is low.
+    pub light_model: Option<String>,
+    /// Incremental re-review: only these files are analyzed (others are unchanged since `incremental_from`).
+    pub only_files: Option<HashSet<String>>,
+    pub incremental_from: Option<String>,
     pub include_patterns: Vec<String>,
     pub exclude_patterns: Vec<String>,
     pub scope: ContextScope,
@@ -37,6 +51,15 @@ pub struct ReviewInput {
 pub struct AgentSpec {
     pub provider: SharedAi,
     pub model: Option<String>,
+    /// Separate-pass mode: the prompts for this pass (None = all prompts of the review).
+    pub prompts: Option<Vec<(String, String)>>,
+    pub label: Option<String>,
+}
+
+impl AgentSpec {
+    pub fn new(provider: SharedAi, model: Option<String>) -> Self {
+        Self { provider, model, prompts: None, label: None }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -52,6 +75,28 @@ pub struct ReviewOutcome {
     pub agreement: Option<AgreementSummary>,
     /// True when some included files were not analyzed.
     pub partial: bool,
+    pub meta: ExecutionMeta,
+}
+
+/// Per-call parameters decided once per review.
+#[derive(Clone)]
+struct CallParams {
+    effort: Effort,
+    max_output_tokens: u32,
+}
+
+#[derive(Default)]
+struct Usage {
+    estimated: u64,
+    input: Option<u64>,
+    output: Option<u64>,
+}
+
+fn add(a: Option<u64>, b: Option<u64>) -> Option<u64> {
+    match (a, b) {
+        (None, None) => None,
+        (x, y) => Some(x.unwrap_or(0) + y.unwrap_or(0)),
+    }
 }
 
 pub type Progress = std::sync::Arc<dyn Fn(String) + Send + Sync>;
@@ -69,6 +114,7 @@ fn risk_rank(r: &str) -> u8 {
 }
 
 struct AgentRun {
+    usage: Usage,
     report: AgentReport,
     findings: Vec<Finding>,
     analyzed: BTreeSet<String>,
@@ -76,7 +122,7 @@ struct AgentRun {
     outputs: Vec<AiReviewOutput>,
 }
 
-async fn complete_and_parse(agent: &AgentSpec, system: &str, user: &str, cancel: &CancellationToken) -> Result<AiReviewOutput> {
+async fn complete_and_parse(agent: &AgentSpec, system: &str, user: &str, params: &CallParams, usage: &mut Usage, cancel: &CancellationToken) -> Result<AiReviewOutput> {
     let mut last_err = String::new();
     let mut prev_text = String::new();
     for attempt in 0..=MAX_REPAIRS {
@@ -86,8 +132,13 @@ async fn complete_and_parse(agent: &AgentSpec, system: &str, user: &str, cancel:
             let prev: String = prev_text.chars().take(2000).collect();
             format!("{user}\n\n<previous_invalid_response>\n{prev}\n</previous_invalid_response>\n{}", repair_prompt(&last_err))
         };
-        let req = AiRequest { system: system.to_string(), user: user_msg, model: agent.model.clone(), max_output_tokens: None, temperature: None, json: true };
+        let cap = agent.provider.config().options.max_output_tokens;
+        let max_out = Some(cap.map(|c| c.min(params.max_output_tokens)).unwrap_or(params.max_output_tokens));
+        usage.estimated += (estimate_tokens(system) + estimate_tokens(&user_msg)) as u64;
+        let req = AiRequest { system: system.to_string(), user: user_msg, model: agent.model.clone(), max_output_tokens: max_out, temperature: None, json: true, effort: Some(params.effort) };
         let resp = agent.provider.complete(&req, cancel.clone()).await?;
+        usage.input = add(usage.input, resp.input_tokens);
+        usage.output = add(usage.output, resp.output_tokens);
         match parse(&resp.text) {
             Ok(o) => return Ok(o),
             Err(e) => {
@@ -99,13 +150,34 @@ async fn complete_and_parse(agent: &AgentSpec, system: &str, user: &str, cancel:
     Err(AppError::AiOutput(format!("model output invalid after {MAX_REPAIRS} repair attempts: {last_err}")))
 }
 
-async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::models::DiffFile], execution_id: &str, cancel: CancellationToken, progress: Progress) -> AgentRun {
+#[allow(clippy::too_many_arguments)]
+async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::models::DiffFile], execution_id: &str, params: CallParams, rejected: &HashSet<String>, cancel: CancellationToken, progress: Progress) -> AgentRun {
     let cfg = agent.provider.config();
     let model = agent.model.clone().or(cfg.model.clone()).unwrap_or_else(|| "default".into());
     let started = Instant::now();
     let source = FindingSource { provider_id: cfg.id.clone(), provider_name: cfg.name.clone(), model: model.clone(), confidence: 0.0 };
+    let prompts: &[(String, String)] = agent.prompts.as_deref().unwrap_or(&input.prompts);
+    let rejected_labels: Vec<String> = input.rejected.iter().map(|(_, l)| l.clone()).collect();
+    let make = |section: &str, label: Option<String>| {
+        compose(&ComposeInput {
+            ctx: &input.ctx,
+            settings: &input.settings,
+            project_rules: input.project_rules.as_deref(),
+            profile_instructions: input.profile_instructions.as_deref(),
+            custom_prompts: prompts,
+            project_memory: input.project_memory.as_deref(),
+            rejected: &rejected_labels,
+            diff_section: section,
+            chunk_label: label,
+            lang: input.lang,
+        })
+    };
+    let display = match &agent.label {
+        Some(l) => format!("{} [{l}]", cfg.name),
+        None => cfg.name.clone(),
+    };
     // Budget: context window minus output reserve minus fixed prompt overhead.
-    let probe = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: "", chunk_label: None, lang: input.lang });
+    let probe = make("", None);
     let overhead = estimate_tokens(&probe.system) + estimate_tokens(&probe.user) + 512;
     let window = agent.provider.context_window() as usize;
     let output_reserve = cfg.options.max_output_tokens.unwrap_or(8192).min((window / 3) as u32) as usize;
@@ -113,7 +185,23 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
     let plan = plan_chunks(included, &input.contents, &ChunkOptions { budget_tokens: budget, max_chunks: input.max_chunks, scope: input.scope, intensity: input.intensity });
 
     let mut run = AgentRun {
-        report: AgentReport { provider_id: cfg.id.clone(), provider_name: cfg.name.clone(), model: model.clone(), ok: false, finding_count: 0, discarded_count: 0, summary: None, error: None, duration_ms: 0 },
+        usage: Usage::default(),
+        report: AgentReport {
+            provider_id: cfg.id.clone(),
+            provider_name: display.clone(),
+            model: model.clone(),
+            ok: false,
+            finding_count: 0,
+            discarded_count: 0,
+            summary: None,
+            error: None,
+            duration_ms: 0,
+            prompt_label: agent.label.clone(),
+            effort: Some(params.effort.as_str().into()),
+            estimated_input_tokens: 0,
+            input_tokens: None,
+            output_tokens: None,
+        },
         findings: vec![],
         analyzed: BTreeSet::new(),
         unanalyzed: plan.unanalyzed.clone(),
@@ -126,15 +214,18 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
             errors.push("cancelled".to_string());
             break;
         }
-        progress(format!("{}: analyzing chunk {}/{} ({} files)", cfg.name, i + 1, total, chunk.files.len()));
+        progress(format!("{}: analyzing chunk {}/{} ({} files)", display, i + 1, total, chunk.files.len()));
         let section: String = chunk.files.iter().map(|f| f.rendered.as_str()).collect();
         let label = (total > 1).then(|| format!("This is part {} of {} of the change set; review only the files shown here.", i + 1, total));
-        let prompt = compose(&ComposeInput { ctx: &input.ctx, settings: &input.settings, profile_instructions: input.profile_instructions.as_deref(), custom_prompt: input.custom_prompt.as_deref(), diff_section: &section, chunk_label: label, lang: input.lang });
+        let prompt = make(&section, label);
         let chunk_files: HashSet<String> = chunk.files.iter().map(|f| f.path.clone()).collect();
-        match complete_and_parse(&agent, &prompt.system, &prompt.user, &cancel).await {
+        match complete_and_parse(&agent, &prompt.system, &prompt.user, &params, &mut run.usage, &cancel).await {
             Ok(out) => {
-                let v = validate(&out.findings, &input.diff, &ValidationOptions { min_severity: input.min_severity, min_confidence: input.min_confidence, analyzed_files: chunk_files.clone(), categories: input.categories.clone() }, execution_id, &source, &input.contents);
-                run.report.discarded_count += v.discarded.len();
+                let mut v = validate(&out.findings, &input.diff, &ValidationOptions { min_severity: input.min_severity, min_confidence: input.min_confidence, analyzed_files: chunk_files.clone(), categories: input.categories.clone() }, execution_id, &source, &input.contents);
+                // Exact repeats of findings the team rejected before are dropped.
+                let before = v.findings.len();
+                v.findings.retain(|f| !rejected.contains(&f.fingerprint));
+                run.report.discarded_count += v.discarded.len() + (before - v.findings.len());
                 if !v.discarded.is_empty() {
                     tracing::info!("{}: discarded {} findings during validation", cfg.name, v.discarded.len());
                 }
@@ -151,7 +242,7 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
             Err(e) => {
                 errors.push(e.to_string());
                 for f in &chunk_files {
-                    run.unanalyzed.push((f.clone(), format!("{} failed: {}", cfg.name, e)));
+                    run.unanalyzed.push((f.clone(), format!("{} failed: {}", display, e)));
                 }
             }
         }
@@ -165,6 +256,9 @@ async fn run_agent(agent: AgentSpec, input: &ReviewInput, included: &[&crate::mo
     run.report.summary = (!run.outputs.is_empty()).then(|| run.outputs.iter().map(|o| o.summary.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n"));
     run.report.error = (!errors.is_empty()).then(|| errors.join("; "));
     run.report.duration_ms = started.elapsed().as_millis() as u64;
+    run.report.estimated_input_tokens = run.usage.estimated;
+    run.report.input_tokens = run.usage.input;
+    run.report.output_tokens = run.usage.output;
     run
 }
 
@@ -175,23 +269,73 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
     let filter = FileFilter::new(&input.include_patterns, &input.exclude_patterns);
     let mut coverage: Vec<FileCoverage> = vec![];
     let mut included = vec![];
-    for f in &input.diff.files {
+    let mut skipped_unchanged = 0usize;
+    // Owned copy so `input` can be adjusted (effort) while the file list is borrowed.
+    let diff_files = input.diff.files.clone();
+    for f in &diff_files {
+        if let Some(only) = &input.only_files {
+            let touched = only.contains(f.path()) || f.old_path.as_ref().is_some_and(|o| only.contains(o));
+            if !touched {
+                skipped_unchanged += 1;
+                coverage.push(FileCoverage { path: f.path().into(), analyzed: false, excluded: true, reason: Some("excluded: unchanged since last review".into()), additions: f.additions, deletions: f.deletions });
+                continue;
+            }
+        }
         match filter.decide(f) {
             FilterDecision::Include => included.push(f),
             FilterDecision::Exclude(reason) => coverage.push(FileCoverage { path: f.path().into(), analyzed: false, excluded: true, reason: Some(format!("excluded: {reason}")), additions: f.additions, deletions: f.deletions }),
         }
     }
     if included.is_empty() {
+        let unchanged_only = skipped_unchanged > 0 && skipped_unchanged == input.diff.files.len();
         return Ok(ReviewOutcome {
-            summary: if input.lang == crate::i18n::Lang::Tr { "Dosya filtreleri uygulandıktan sonra incelenecek dosya kalmadı.".into() } else { "No reviewable files after applying file filters.".into() },
+            meta: ExecutionMeta {
+                prompt_names: input.prompts.iter().map(|(n, _)| n.clone()).collect(),
+                incremental_from: input.incremental_from.clone(),
+                skipped_unchanged_files: skipped_unchanged,
+                ..Default::default()
+            },
+            summary: match (unchanged_only, input.lang == crate::i18n::Lang::Tr) {
+                (true, true) => "Son incelemeden beri incelenecek dosyada değişiklik yok; yapay zekâ çağrılmadı.".into(),
+                (true, false) => "No reviewable file changed since the last review; the AI was not called.".into(),
+                (false, true) => "Dosya filtreleri uygulandıktan sonra incelenecek dosya kalmadı.".into(),
+                (false, false) => "No reviewable files after applying file filters.".into(),
+            },
             overall_risk: "none".into(),
             files: coverage,
             limitations: vec![if input.lang == crate::i18n::Lang::Tr { "Değişen tüm dosyalar filtrelerle hariç tutuldu, ikili dosya ya da barındırma platformu tarafından sağlanmadı.".into() } else { "All changed files were excluded by filters, binary, or not provided by the hosting platform.".into() }],
             ..Default::default()
         });
     }
+    // Effort: decided once from the files that will actually be reviewed.
+    let decision = decide(input.effort, &included);
+    let mut input = input;
+    input.intensity = decision.intensity;
+    input.settings.intensity = serde_json::to_value(decision.intensity).ok().and_then(|v| v.as_str().map(String::from));
+    // Never widen beyond what the profile allows: DiffOnly from the profile stays DiffOnly.
+    if input.scope != ContextScope::DiffOnly {
+        input.scope = decision.scope;
+    }
+    let params = CallParams { effort: decision.effort, max_output_tokens: decision.max_output_tokens };
+    let mut agents = agents;
+    if decision.effort == Effort::Low {
+        if let (Some(light), Some(primary)) = (input.light_model.clone().filter(|m| !m.trim().is_empty()), agents.first_mut()) {
+            primary.model = Some(light);
+        }
+    }
+    // Separate prompt mode: one pass per (provider, prompt); findings are merged afterwards.
+    if input.prompt_mode == PromptMode::Separate && input.prompts.len() > 1 {
+        agents = agents
+            .into_iter()
+            .flat_map(|a| {
+                input.prompts.iter().map(move |p| AgentSpec { prompts: Some(vec![p.clone()]), label: Some(p.0.clone()), ..a.clone() }).collect::<Vec<_>>()
+            })
+            .collect();
+    }
+    let rejected: HashSet<String> = input.rejected.iter().map(|(fp, _)| fp.clone()).collect();
     progress(format!("Reviewing {} files with {} agent(s)", included.len(), agents.len()));
-    let runs = futures::future::join_all(agents.into_iter().map(|a| run_agent(a, &input, &included, execution_id, cancel.clone(), progress.clone()))).await;
+    let input = &input;
+    let runs = futures::future::join_all(agents.into_iter().map(|a| run_agent(a, input, &included, execution_id, params.clone(), &rejected, cancel.clone(), progress.clone()))).await;
     if cancel.is_cancelled() {
         return Err(AppError::Cancelled);
     }
@@ -272,6 +416,18 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
     outcome.summary = summaries.join("\n\n");
     outcome.overall_risk = risk;
     outcome.files = coverage;
+    outcome.meta = ExecutionMeta {
+        effort: Some(decision.effort.as_str().into()),
+        effort_reason: Some(decision.reason.clone()),
+        prompt_names: input.prompts.iter().map(|(n, _)| n.clone()).collect(),
+        prompt_mode: Some(input.prompt_mode),
+        incremental_from: input.incremental_from.clone().filter(|_| skipped_unchanged > 0 || input.only_files.is_some()),
+        skipped_unchanged_files: skipped_unchanged,
+        used_project_memory: input.project_memory.as_deref().is_some_and(|m| !m.trim().is_empty()),
+        estimated_input_tokens: runs.iter().map(|r| r.usage.estimated).sum(),
+        input_tokens: runs.iter().fold(None, |acc, r| add(acc, r.usage.input)),
+        output_tokens: runs.iter().fold(None, |acc, r| add(acc, r.usage.output)),
+    };
     outcome.agent_reports = runs.into_iter().map(|r| r.report).collect();
     Ok(outcome)
 }

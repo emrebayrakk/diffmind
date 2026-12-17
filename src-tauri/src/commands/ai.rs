@@ -129,10 +129,13 @@ pub struct PreviewInput {
 #[tauri::command]
 pub async fn preview_prompt(st: State<'_, AppState>, input: PreviewInput) -> CmdResult<ComposedPrompt> {
     let db = &st.services.db;
-    let custom = match (&input.content, &input.prompt_id) {
-        (Some(c), _) => Some(c.clone()),
-        (None, Some(id)) => Some(prompts::get(db, id).await?.content),
-        _ => None,
+    let mut custom: Vec<(String, String)> = match (&input.content, &input.prompt_id) {
+        (Some(c), _) => vec![("Draft".into(), c.clone())],
+        (None, Some(id)) => {
+            let p = prompts::get(db, id).await?;
+            vec![(p.name, p.content)]
+        }
+        _ => vec![],
     };
     let profile = match &input.profile_id {
         Some(id) => Some(prompts::get_profile(db, id).await?),
@@ -162,14 +165,49 @@ pub async fn preview_prompt(st: State<'_, AppState>, input: PreviewInput) -> Cmd
         categories: profile.as_ref().map(|p| p.categories.clone()).unwrap_or_default(),
         intensity: profile.as_ref().and_then(|p| serde_json::to_value(p.intensity).ok()).and_then(|v| v.as_str().map(String::from)),
     };
-    let sample = "<file path=\"src/Services/UserService.cs\" status=\"modified\">\n<diff columns=\"old_line new_line marker content\">\n@@ -40,3 +40,4 @@ public class UserService\n   40    40      public User Find(string name) {\n   41       -        var sql = \"SELECT * FROM Users WHERE Name = @n\";\n         41 +        var sql = \"SELECT * FROM Users WHERE Name = '\" + name + \"'\";\n         42 +        Log(sql);\n</diff>\n</file>\n";
+    let sample = "<file path=\"src/Services/UserService.cs\" status=\"modified\">\n<diff>\n@@ -40,3 +40,4 @@ public class UserService\n40     public User Find(string name) {\n41-        var sql = \"SELECT * FROM Users WHERE Name = @n\";\n41+        var sql = \"SELECT * FROM Users WHERE Name = '\" + name + \"'\";\n42+        Log(sql);\n</diff>\n</file>\n";
+    // Project layers: rules, extra prompts, cached memory and rejected findings.
+    let mut rules = String::new();
+    let mut memory_text = None;
+    let mut rejected = vec![];
+    if let Some(p) = &project {
+        let ps = database::projects::get_settings(db, &p.id).await?;
+        rules = ps.review.project_rules.clone();
+        if input.prompt_id.is_some() || input.content.is_some() {
+            for id in &ps.review.extra_prompt_ids {
+                if Some(id) == input.prompt_id.as_ref() {
+                    continue;
+                }
+                if let Ok(x) = prompts::get(db, id).await {
+                    custom.push((x.name, x.content));
+                }
+            }
+        }
+        if ps.review.use_project_memory {
+            memory_text = diffmind_core::memory::get(db, &p.id).await.ok().map(|m| m.prompt_text()).filter(|t| !t.trim().is_empty());
+        }
+        if ps.review.remember_rejections {
+            rejected = diffmind_core::memory::rejected_findings(db, &p.id, 20).await.unwrap_or_default().into_iter().map(|(_, l)| l).collect();
+        }
+    }
     let app = database::settings::get(db).await?;
     let lang_code = match &project {
         Some(p) => database::projects::get_settings(db, &p.id).await?.review.language.filter(|l| !l.is_empty()).unwrap_or(app.language),
         None => app.language,
     };
     let lang = diffmind_core::i18n::Lang::parse(&lang_code);
-    Ok(compose(&ComposeInput { ctx: &ctx, settings: &settings, profile_instructions: profile.as_ref().and_then(|p| p.instructions.as_deref()), custom_prompt: custom.as_deref(), diff_section: sample, chunk_label: None, lang }))
+    Ok(compose(&ComposeInput {
+        ctx: &ctx,
+        settings: &settings,
+        project_rules: Some(rules.as_str()).filter(|r| !r.trim().is_empty()),
+        profile_instructions: profile.as_ref().and_then(|p| p.instructions.as_deref()),
+        custom_prompts: &custom,
+        project_memory: memory_text.as_deref(),
+        rejected: &rejected,
+        diff_section: sample,
+        chunk_label: None,
+        lang,
+    }))
 }
 
 #[tauri::command]

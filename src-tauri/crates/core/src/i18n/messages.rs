@@ -177,6 +177,15 @@ pub const PATTERNS: &[(&str, &str)] = &[
     ("only {} of {} parts analyzed (chunk limit)", "{1} parçadan yalnızca {0} tanesi analiz edildi (parça sınırı)"),
     ("{} failed: {}", "{0} başarısız: {1}"),
     ("not analyzed", "analiz edilmedi"),
+    ("unchanged since last review", "son incelemeden beri değişmedi"),
+    ("no source for project tree", "proje dosya ağacı için kaynak yok"),
+    // ── Dynamic effort reasons ──
+    ("set in project settings", "proje ayarlarında belirlendi"),
+    ("only documentation, style or lock files changed ({} lines)", "yalnızca doküman, stil veya kilit dosyaları değişti ({0} satır)"),
+    ("risky change: risk score {} in {} changed lines", "riskli değişiklik: {1} değişen satırda risk puanı {0}"),
+    ("small change without risk signals ({} lines)", "risk işareti olmayan küçük değişiklik ({0} satır)"),
+    ("{} changed lines, risk score {}", "{0} değişen satır, risk puanı {1}"),
+    ("previously rejected by the team", "ekip tarafından daha önce reddedildi"),
     // ── Automation rules (skip reasons) ──
     ("request is not open", "istek açık değil"),
     ("draft requests are ignored", "taslak istekler yok sayılıyor"),

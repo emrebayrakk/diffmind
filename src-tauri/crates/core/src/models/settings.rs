@@ -47,6 +47,42 @@ pub struct ReviewConfig {
     pub language: Option<String>,
     /// Profile overrides selected by target branch / label / file pattern.
     pub profile_rules: Vec<ProfileRule>,
+    /// Team rules and conventions for this project, added to every review prompt.
+    pub project_rules: String,
+    /// Extra prompts applied in addition to the main prompt.
+    pub extra_prompt_ids: Vec<String>,
+    /// How several prompts are applied.
+    pub prompt_mode: PromptMode,
+    /// Review effort; `Auto` picks it from the size and risk of each change.
+    pub effort: EffortSetting,
+    /// Cheaper model used for low-effort reviews of the primary provider (None = same model).
+    pub light_model: Option<String>,
+    /// On new commits, review only files changed since the last completed review.
+    pub incremental: bool,
+    /// Add the cached project structure summary to prompts.
+    pub use_project_memory: bool,
+    /// Tell the model about previously rejected findings and drop exact repeats.
+    pub remember_rejections: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PromptMode {
+    /// All prompts merged into one pass (fewest tokens).
+    #[default]
+    Combined,
+    /// One pass per prompt; findings merged afterwards (more thorough, more tokens).
+    Separate,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EffortSetting {
+    #[default]
+    Auto,
+    Low,
+    Medium,
+    High,
 }
 
 impl Default for ReviewConfig {
@@ -68,6 +104,14 @@ impl Default for ReviewConfig {
             max_concurrent_reviews: 1,
             language: None,
             profile_rules: vec![],
+            project_rules: String::new(),
+            extra_prompt_ids: vec![],
+            prompt_mode: PromptMode::Combined,
+            effort: EffortSetting::Auto,
+            light_model: None,
+            incremental: true,
+            use_project_memory: true,
+            remember_rejections: true,
         }
     }
 }
@@ -359,6 +403,8 @@ pub struct ProviderOptions {
     /// CLI executable override (otherwise auto-detected on PATH).
     pub executable_path: Option<String>,
     pub generic: Option<GenericCliConfig>,
+    /// API providers: send the provider's effort/reasoning parameter (only for models that accept it).
+    pub send_effort: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -621,6 +667,7 @@ pub struct ReviewExecution {
     pub general_recommendations: Vec<String>,
     pub test_suggestions: Vec<String>,
     pub agent_reports: Vec<AgentReport>,
+    pub meta: ExecutionMeta,
     pub error: Option<String>,
     pub started_at: String,
     pub completed_at: Option<String>,
@@ -640,4 +687,34 @@ pub struct AgentReport {
     pub summary: Option<String>,
     pub error: Option<String>,
     pub duration_ms: u64,
+    /// Prompt label when prompts run as separate passes.
+    #[serde(default)]
+    pub prompt_label: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
+    /// Estimated prompt tokens sent (≈ characters / 4), including repair retries.
+    #[serde(default)]
+    pub estimated_input_tokens: u64,
+    /// Actual usage when the provider reports it.
+    #[serde(default)]
+    pub input_tokens: Option<u64>,
+    #[serde(default)]
+    pub output_tokens: Option<u64>,
+}
+
+/// Cost-related metadata of one execution.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExecutionMeta {
+    pub effort: Option<String>,
+    pub effort_reason: Option<String>,
+    pub prompt_names: Vec<String>,
+    pub prompt_mode: Option<PromptMode>,
+    /// Head SHA of the previous review when only changed files were re-reviewed.
+    pub incremental_from: Option<String>,
+    pub skipped_unchanged_files: usize,
+    pub used_project_memory: bool,
+    pub estimated_input_tokens: u64,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
 }

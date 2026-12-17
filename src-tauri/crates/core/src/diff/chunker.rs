@@ -49,6 +49,7 @@ pub fn context_radius(intensity: ReviewIntensity) -> u32 {
 }
 
 /// Lines of the head file around the new-side hunk ranges, numbered, merged when overlapping.
+/// Lines already present in the diff are skipped (they would only cost tokens twice).
 pub fn surrounding_context(content: &str, hunks: &[Hunk], radius: u32) -> String {
     let lines: Vec<&str> = content.lines().collect();
     let total = lines.len() as u32;
@@ -74,11 +75,20 @@ pub fn surrounding_context(content: &str, hunks: &[Hunk], radius: u32) -> String
         }
         merged.push(r);
     }
+    let in_diff = |n: u32| hunks.iter().any(|h| n >= h.new_start && n < h.new_start + h.new_lines.max(1));
     let mut out = String::new();
     for (s, e) in merged {
-        out.push_str(&format!("… lines {s}-{e} …\n"));
+        let mut gap = true;
         for n in s..=e {
-            out.push_str(&format!("{n:>5} {}\n", lines[(n - 1) as usize]));
+            if in_diff(n) {
+                gap = true;
+                continue;
+            }
+            if gap {
+                out.push_str("…\n");
+                gap = false;
+            }
+            out.push_str(&format!("{n} {}\n", lines[(n - 1) as usize].trim_end()));
         }
     }
     out
@@ -105,13 +115,13 @@ fn render_file(file: &DiffFile, hunks: Option<&[Hunk]>, context: Option<&str>, p
     if let Some((i, n)) = part {
         s.push_str(&format!(" part=\"{i}/{n}\""));
     }
-    s.push_str(">\n<diff columns=\"old_line new_line marker content\">\n");
+    s.push_str(">\n<diff>\n");
     s.push_str(&render_numbered(&f));
     s.push_str("</diff>\n");
     if let Some(ctx) = context.filter(|c| !c.trim().is_empty()) {
-        s.push_str("<head_context note=\"surrounding code from the new revision, numbered with new-file line numbers\">\n");
+        s.push_str("<ctx>\n");
         s.push_str(ctx);
-        s.push_str("</head_context>\n");
+        s.push_str("</ctx>\n");
     }
     s.push_str("</file>\n");
     s
@@ -269,9 +279,10 @@ mod tests {
         let content: String = (1..=100).map(|i| format!("line{i}\n")).collect();
         let f = parse_file_patch("@@ -10,1 +10,1 @@\n-a\n+b\n@@ -20,1 +20,1 @@\n-c\n+d", Some("x".into()), Some("x".into()), FileStatus::Modified);
         let ctx = surrounding_context(&content, &f.hunks, 5);
-        assert_eq!(ctx.matches("… lines").count(), 1);
-        assert!(ctx.contains("    5 line5"));
-        assert!(ctx.contains("   25 line25"));
-        assert!(!ctx.contains("   26 line26"));
+        assert!(ctx.contains("\n5 line5\n"));
+        assert!(ctx.contains("\n25 line25\n"));
+        assert!(!ctx.contains("\n26 line26"));
+        // lines 10 and 20 are already in the diff → not repeated
+        assert!(!ctx.contains("\n10 line10\n") && !ctx.contains("\n20 line20\n"));
     }
 }

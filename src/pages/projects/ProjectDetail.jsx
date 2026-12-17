@@ -1,16 +1,105 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Save, Trash2, ExternalLink, RefreshCw, Zap, Settings2, Send, ShieldAlert, Layers, ListChecks, GitPullRequest, Plus, X } from 'lucide-react';
+import { Save, Trash2, ExternalLink, RefreshCw, Zap, Settings2, Send, ShieldAlert, Layers, ListChecks, GitPullRequest, Plus, X, Brain, Gauge, ScrollText } from 'lucide-react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from '@/services/api';
 import { useApp, attempt, toast } from '@/stores/appStore';
-import { Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Tabs, TagInput, Badge, Skeleton, Checkbox, EmptyState } from '@/components/common/ui';
+import { Button, Card, CardHeader, Field, Input, PageHeader, Select, Switch, Tabs, TagInput, Badge, Skeleton, Checkbox, EmptyState, Segmented, Textarea } from '@/components/common/ui';
 import { ConfirmDialog } from '@/components/common/Dialog';
 import { PlatformBadge, StatusBadge, kindLabel } from '@/components/common/domain';
 import { CATEGORIES, SEVERITIES, labelize, timeAgo } from '@/utils/format';
 import { t, LANGUAGES } from '@/i18n';
 
 const INTERVALS = [2, 5, 10, 15, 30];
+export const EFFORTS = ['auto', 'low', 'medium', 'high'];
+
+function RulesAndPromptsCard({ r, upd, prompts }) {
+  const extra = r.extraPromptIds || [];
+  const available = prompts.filter((p) => p.enabled && p.id !== r.promptId);
+  return (
+    <Card>
+      <CardHeader title={t('Project rules & prompts')} description={t('Team conventions applied to every review of this project, plus additional prompts to review against.')} />
+      <div className="space-y-3 p-4">
+        <Field label={t('Project rules')} hint={t('One rule per line. Sent compactly with every review; keep it short.')}>
+          <Textarea rows={5} value={r.projectRules || ''} onChange={(e) => upd({ projectRules: e.target.value })} placeholder={t('e.g. Use async/await, never .Result · Public endpoints require [Authorize] · No raw SQL outside repositories')} />
+        </Field>
+        <Field label={t('Additional prompts')} hint={t('Reviewed together with the main prompt.')}>
+          {available.length === 0 ? <div className="text-xs text-faint">{t('No other enabled prompts.')}</div> : (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+              {available.map((p) => (
+                <Checkbox key={p.id} label={p.name} checked={extra.includes(p.id)} onChange={(v) => upd({ extraPromptIds: v ? [...extra, p.id] : extra.filter((x) => x !== p.id) })} />
+              ))}
+            </div>
+          )}
+        </Field>
+        {extra.length > 0 && (
+          <Field label={t('How to apply multiple prompts')} hint={r.promptMode === 'separate' ? t('One AI pass per prompt: more focused, costs more tokens. Findings are merged.') : t('All prompts in a single AI pass: cheapest.')}>
+            <Segmented value={r.promptMode || 'combined'} onChange={(v) => upd({ promptMode: v })} options={[{ value: 'combined', label: t('Combined') }, { value: 'separate', label: t('Separate passes') }]} />
+          </Field>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function TokenCard({ r, upd }) {
+  return (
+    <Card>
+      <CardHeader title={t('Token saving')} description={t('Spend only what a change needs.')} />
+      <div className="space-y-3 p-4">
+        <Field label={t('Effort')} hint={t('Auto picks low/medium/high from the size and risk of each change (auth, SQL, crypto, migrations… raise it; docs and lock files lower it).')}>
+          <Segmented value={r.effort || 'auto'} onChange={(v) => upd({ effort: v })} options={EFFORTS.map((x) => ({ value: x, label: labelize(x) }))} />
+        </Field>
+        <Field label={t('Light model (low effort)')} hint={t('Optional cheaper model used for low-effort reviews, e.g. haiku or gpt-5-mini.')}>
+          <Input value={r.lightModel || ''} onChange={(e) => upd({ lightModel: e.target.value || null })} placeholder={t('same model')} />
+        </Field>
+        <Switch label={t('Incremental re-review')} description={t('After new commits, review only files changed since the last review.')} checked={r.incremental ?? true} onChange={(v) => upd({ incremental: v })} />
+        <Switch label={t('Project memory')} description={t('Remember the project structure instead of re-describing it on every review.')} checked={r.useProjectMemory ?? true} onChange={(v) => upd({ useProjectMemory: v })} />
+        <Switch label={t('Remember rejected findings')} description={t('Rejected findings are not suggested again.')} checked={r.rememberRejections ?? true} onChange={(v) => upd({ rememberRejections: v })} />
+      </div>
+    </Card>
+  );
+}
+
+function MemoryCard({ project }) {
+  const [mem, setMem] = useState(null);
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.getProjectMemory(project.id).then((m) => { setMem(m); setNotes(m.notes || ''); }).catch(() => setMem({}));
+  }, [project.id]);
+  const refresh = async () => {
+    setBusy(true);
+    const m = await attempt(() => api.refreshProjectMemory(project.id), t('Could not refresh project memory'));
+    if (m) { setMem(m); toast.success(t('Project memory updated')); }
+    setBusy(false);
+  };
+  const saveNotes = async () => {
+    const m = await attempt(() => api.updateProjectMemoryNotes(project.id, notes), t('Could not save notes'));
+    if (m) { setMem(m); toast.success(t('Notes saved')); }
+  };
+  return (
+    <Card>
+      <CardHeader
+        title={<span className="inline-flex items-center gap-1.5"><Brain className="size-4 text-accent-2" />{t('Project memory')}</span>}
+        description={mem?.generatedAt ? t('{n} files · built {time} · refreshed automatically every 7 days', { n: mem.fileCount, time: timeAgo(mem.generatedAt) }) : t('Built automatically on the first review, then reused.')}
+        actions={<Button size="sm" icon={RefreshCw} loading={busy} onClick={refresh}>{t('Refresh')}</Button>}
+      />
+      <div className="space-y-3 p-4">
+        {mem === null ? <Skeleton className="h-16" /> : mem.digest ? (
+          <>
+            {mem.frameworks?.length > 0 && <div className="flex flex-wrap gap-1">{mem.frameworks.map((f) => <Badge key={f} tone="blue">{f}</Badge>)}</div>}
+            <pre className="max-h-48 overflow-auto rounded-lg border border-line bg-panel-2 p-2.5 font-mono text-[11px] leading-relaxed text-dim whitespace-pre-wrap">{mem.digest}</pre>
+          </>
+        ) : <div className="text-xs text-faint">{t('No memory yet.')}</div>}
+        <Field label={t('Team notes')} hint={t('Architecture facts the AI should always know (sent with every review).')}>
+          <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('e.g. Clean architecture: Api → Application → Domain; EF Core in Infrastructure')} />
+        </Field>
+        <div className="flex justify-end"><Button size="sm" icon={Save} disabled={notes === (mem?.notes || '')} onClick={saveNotes}>{t('Save notes')}</Button></div>
+      </div>
+    </Card>
+  );
+}
 
 function ReviewTab({ s, set, providers, profiles, prompts }) {
   const r = s.review;
@@ -18,6 +107,7 @@ function ReviewTab({ s, set, providers, profiles, prompts }) {
   const provider = providers.find((p) => p.id === r.providerId);
   return (
     <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-4">
       <Card>
         <CardHeader title={t('AI & prompt')} description={t('Overrides for this project only. Empty fields fall back to the review profile, then global defaults.')} />
         <div className="space-y-3 p-4">
@@ -50,6 +140,9 @@ function ReviewTab({ s, set, providers, profiles, prompts }) {
           </div>
         </div>
       </Card>
+      <RulesAndPromptsCard r={r} upd={upd} prompts={prompts} />
+      <TokenCard r={r} upd={upd} />
+      </div>
       <div className="space-y-4">
         <Card>
           <CardHeader title={t('Scope')} />
@@ -268,6 +361,7 @@ function OverviewTab({ project }) {
         )}
       </Card>
       <div className="space-y-4">
+        <MemoryCard project={project} />
         <Card>
           <CardHeader title={t('Recent reviews')} />
           {execs === null ? <Skeleton className="m-4 h-16" /> : execs.length === 0 ? <div className="px-4 py-6 text-xs text-faint">{t('No reviews yet.')}</div> : (

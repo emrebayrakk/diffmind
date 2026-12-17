@@ -37,9 +37,16 @@ const jobs = [
 ];
 const counts = { pending: 1, running: 1, completed: 14, failed: 0, awaitingApproval: 2, cancelled: 0, skipped: 3 };
 const defaultSettings = (id) => ({
-  review: { enabled: true, profileId: null, providerId: id === 'demo-gl' ? 'demo-ollama' : null, model: null, promptId: id === 'demo-gl' ? 'builtin-dotnet' : null, intensity: 'standard', minSeverity: 'low', minConfidence: 0.6, categories: [], includedPatterns: [], excludedPatterns: ['*.Designer.cs', 'bin/', 'obj/'], additionalProviderIds: [], multiAgentEnabled: false, maxConcurrentReviews: 1, profileRules: [], language: null },
+  review: { enabled: true, profileId: null, providerId: id === 'demo-gl' ? 'demo-ollama' : null, model: null, promptId: id === 'demo-gl' ? 'builtin-dotnet' : null, intensity: 'standard', minSeverity: 'low', minConfidence: 0.6, categories: [], includedPatterns: [], excludedPatterns: ['*.Designer.cs', 'bin/', 'obj/'], additionalProviderIds: [], multiAgentEnabled: false, maxConcurrentReviews: 1, profileRules: [], language: null, projectRules: id === 'demo-gl' ? 'Use async/await, never .Result\nPublic endpoints require [Authorize]\nNo raw SQL outside repositories' : '', extraPromptIds: id === 'demo-gl' ? ['builtin-api-security'] : [], promptMode: 'combined', effort: 'auto', lightModel: null, incremental: true, useProjectMemory: true, rememberRejections: true },
   automation: { enabled: id !== 'demo-local', paused: false, pollIntervalMinutes: 5, triggers: { onOpened: true, onNewCommits: true, onReopened: true, onReadyForReview: true, onLabelAdded: false, triggerLabels: [], onTargetBranchChanged: false, reviewExistingOnFirstSync: false }, ignoreDrafts: true, ignoreBots: true, ignoredAuthors: [], ignoredLabels: [], requiredLabels: [], allowedTargetBranches: ['main', 'development'], excludedTargetBranches: [], excludedSourceBranches: [], minChangedLines: null, maxChangedLines: 5000, autoRereview: true },
   publishing: { mode: id === 'demo-gl' ? 'selective' : 'manual', minConfidence: 0.8, critical: 'publish', high: 'publish', medium: 'require_approval', low: 'do_not_publish', informational: 'do_not_publish', allowedSeverities: ['critical', 'high'], maxComments: 15, publishSummary: true, autoPublishAcknowledged: id === 'demo-gl' },
+});
+
+const demoMemory = (id) => ({
+  projectId: id,
+  digest: '42 files · JavaScript 31, JSON 6, Markdown 5\nStack: Node.js, Express, Jest\nLayout:\n  src/ (28): routes 9, services 11, db 5, utils 3\n  tests/ (8)\n  docs/ (4)\nRoot: package.json, README.md, .eslintrc.json',
+  languages: ['JavaScript'], frameworks: ['Node.js', 'Express', 'Jest'], fileCount: 42,
+  notes: 'Services never call the DB directly; use repositories in src/db.', sourceRef: 'main', generatedAt: new Date(Date.now() - 2 * 86400000).toISOString(),
 });
 
 const demoLang = new URLSearchParams(window.location.search).get('lang');
@@ -66,11 +73,14 @@ const handlers = {
   list_profiles: () => [{ id: 'p1', name: '.NET Backend Deep Review', description: 'EF Core, async and security focus', providerId: 'demo-ollama', model: null, promptId: 'builtin-dotnet', categories: ['bug', 'security', 'database', 'performance'], minSeverity: 'low', minConfidence: 0.6, intensity: 'deep', contextScope: 'surrounding', excludedFiles: [], instructions: null, commentFormat: null, version: 3, createdAt: ago(6000), updatedAt: ago(600) }],
   list_prompt_versions: ({ id }) => [{ promptId: id, version: 1, content: '', createdAt: ago(9000) }],
   get_project_settings: ({ id }) => defaultSettings(id),
+  get_project_memory: ({ id }) => demoMemory(id),
+  refresh_project_memory: ({ id }) => ({ ...demoMemory(id), generatedAt: new Date().toISOString() }),
+  update_project_memory_notes: ({ id, notes }) => ({ ...demoMemory(id), notes }),
   list_review_requests: () => fixture.requests,
   refresh_requests: () => fixture.requests,
   get_review_request_detail: ({ projectId }) => ({ project: projects.find((p) => p.id === projectId) || projects[0], request: fixture.requests[0].request, diff: exec0.diff, comments: [], currentUser: connections[0]?.username }),
   list_executions: () => executions,
-  get_execution: () => ({ ...exec0, project: projects[0] }),
+  get_execution: () => ({ ...exec0, project: projects[0], execution: { ...exec0.execution, meta: { effort: 'medium', effortReason: settings.language === 'en' ? '94 changed lines, risk score 2' : '94 değişen satır, risk puanı 2', promptNames: ['General Review', 'API Security Review'], promptMode: 'combined', incrementalFrom: null, skippedUnchangedFiles: 0, usedProjectMemory: true, estimatedInputTokens: 3180, inputTokens: 3412, outputTokens: 1270 }  } }),
   get_automation_overview: () => ({
     paused: settings.automationPaused,
     counts,

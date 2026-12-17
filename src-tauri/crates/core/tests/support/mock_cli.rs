@@ -22,14 +22,13 @@ fn main() {
         .and_then(|s| s.split('"').next())
         .unwrap_or("unknown.txt")
         .to_string();
-    // First added line number in the numbered diff ("<old> <new> +content").
+    // First added line number in the compact numbered diff ("<n>+content").
     let line = input
         .lines()
         .find_map(|l| {
-            let t = l.trim_start();
-            let parts: Vec<&str> = t.splitn(2, ' ').collect();
-            if parts.len() == 2 && parts[1].trim_start().starts_with('+') {
-                parts[0].parse::<u32>().ok()
+            let digits: String = l.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if !digits.is_empty() && l[digits.len()..].starts_with('+') {
+                digits.parse::<u32>().ok()
             } else {
                 None
             }

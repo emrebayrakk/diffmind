@@ -104,6 +104,21 @@ pub async fn set_project_favorite(st: State<'_, AppState>, id: String, favorite:
 }
 
 #[tauri::command]
+pub async fn get_project_memory(st: State<'_, AppState>, id: String) -> CmdResult<diffmind_core::memory::ProjectMemory> {
+    diffmind_core::memory::get(&st.services.db, &id).await
+}
+
+#[tauri::command]
+pub async fn refresh_project_memory(st: State<'_, AppState>, id: String) -> CmdResult<diffmind_core::memory::ProjectMemory> {
+    diffmind_core::automation::runner::refresh_project_memory(&st.services, &id).await
+}
+
+#[tauri::command]
+pub async fn update_project_memory_notes(st: State<'_, AppState>, id: String, notes: String) -> CmdResult<diffmind_core::memory::ProjectMemory> {
+    diffmind_core::memory::save_notes(&st.services.db, &id, &notes).await
+}
+
+#[tauri::command]
 pub async fn get_project_settings(st: State<'_, AppState>, id: String) -> CmdResult<ProjectSettings> {
     projects::get_settings(&st.services.db, &id).await
 }

@@ -393,3 +393,136 @@ async fn project_language_override_english() {
     assert!(bodies.iter().any(|b| b.contains("in English")));
     assert!(!bodies.iter().any(|b| b.contains("in Turkish")));
 }
+
+fn ai_calls(bodies: &[Request]) -> Vec<String> {
+    bodies.iter().filter(|r| r.url.path() == "/v1/chat/completions").map(|r| String::from_utf8_lossy(&r.body).to_string()).collect()
+}
+
+/// Project memory is built once from the repository tree, cached, and sent as compact context.
+#[tokio::test]
+async fn project_memory_is_cached_and_used() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    Mock::given(method("GET"))
+        .and(path_regex(r"^/api/v3/repos/o/r/git/trees/.*"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "tree": [
+            { "path": "package.json", "type": "blob" }, { "path": "src/app.js", "type": "blob" }, { "path": "src/db.js", "type": "blob" }, { "path": "src", "type": "tree" }
+        ] })))
+        .expect(1) // second review reuses the cached memory
+        .mount(&gh)
+        .await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let mem = diffmind_core::memory::get(&s.db, &project.id).await.unwrap();
+    assert!(mem.digest.contains("Node.js"), "{}", mem.digest);
+    let calls = ai_calls(&ai.received_requests().await.unwrap());
+    assert!(calls.iter().all(|b| b.contains("Project memory (cached)")));
+}
+
+/// New commits: only files changed since the last review are analyzed; unchanged ones cost no tokens.
+#[tokio::test]
+async fn incremental_review_skips_unchanged_files() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let first_calls = ai_calls(&ai.received_requests().await.unwrap()).len();
+
+    gh.reset().await;
+    mount_github(&gh, "head222").await;
+    Mock::given(method("GET"))
+        .and(path("/api/v3/repos/o/r/compare/head111...head222"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "status": "ahead", "files": [{ "filename": "README.md" }] })))
+        .mount(&gh)
+        .await;
+    let exec_id = runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let exec = executions::get(&s.db, &exec_id).await.unwrap();
+    assert_eq!(exec.meta.incremental_from.as_deref(), Some("head111"));
+    assert!(exec.files.iter().any(|f| f.path == "src/app.js" && f.excluded && !f.analyzed));
+    assert_eq!(ai_calls(&ai.received_requests().await.unwrap()).len(), first_calls, "no AI call for unchanged files");
+}
+
+/// Findings the team rejected are remembered: the model is told, and exact repeats are dropped.
+#[tokio::test]
+async fn rejected_findings_are_remembered() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let first = runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let f = executions::findings(&s.db, &first).await.unwrap().remove(0);
+    executions::update_finding(&s.db, &f.id, &FindingPatch { status: Some(FindingStatus::Rejected), severity: None, title: None, description: None, recommendation: None, comment_body: None }).await.unwrap();
+
+    let second = runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    assert!(executions::findings(&s.db, &second).await.unwrap().is_empty(), "rejected finding must not come back");
+    let last = ai_calls(&ai.received_requests().await.unwrap()).pop().unwrap();
+    assert!(last.contains("Rejected earlier by the team") && last.contains("SQL injection via string concatenation"));
+}
+
+/// Several prompts: merged into one pass by default, one pass per prompt in separate mode.
+#[tokio::test]
+async fn multiple_prompts_combined_and_separate() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let mut st = projects::get_settings(&s.db, &project.id).await.unwrap();
+    st.review.prompt_id = Some("builtin-general".into());
+    st.review.extra_prompt_ids = vec!["builtin-api-security".into(), "builtin-performance".into()];
+    st.review.incremental = false;
+    projects::put_settings(&s.db, &project.id, &st).await.unwrap();
+
+    let combined = runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let calls = ai_calls(&ai.received_requests().await.unwrap());
+    assert_eq!(calls.len(), 1, "combined mode is a single pass");
+    assert!(calls[0].contains("[API Security Review]") && calls[0].contains("[Performance Review]"));
+    let meta = executions::get(&s.db, &combined).await.unwrap().meta;
+    assert_eq!(meta.prompt_names.len(), 3);
+
+    let separate = runner::review_remote(&s, &project.id, 7, &ReviewOverrides { prompt_mode: Some(PromptMode::Separate), ..Default::default() }, CancellationToken::new()).await.unwrap();
+    assert_eq!(ai_calls(&ai.received_requests().await.unwrap()).len(), 1 + 3, "one pass per prompt");
+    let exec = executions::get(&s.db, &separate).await.unwrap();
+    assert_eq!(exec.agent_reports.len(), 3);
+    assert_eq!(executions::findings(&s.db, &separate).await.unwrap().len(), 1, "same finding from 3 passes is merged");
+}
+
+/// Dynamic effort: decided from the change; sent as `reasoning_effort` only when the provider opts in;
+/// token estimates are recorded.
+#[tokio::test]
+async fn dynamic_effort_and_token_tracking() {
+    let s = services().await;
+    let gh = MockServer::start().await;
+    let ai = MockServer::start().await;
+    mount_github(&gh, "head111").await;
+    mock_openai(&ai, ai_report("src/app.js", 3)).await;
+    let p = local_provider(&s, &ai).await;
+    let project = github_project(&s, &gh).await;
+    let first = runner::review_remote(&s, &project.id, 7, &ReviewOverrides::default(), CancellationToken::new()).await.unwrap();
+    let meta = executions::get(&s.db, &first).await.unwrap().meta;
+    assert_eq!(meta.effort.as_deref(), Some("medium"), "{:?}", meta.effort_reason);
+    assert!(meta.estimated_input_tokens > 100);
+    assert_eq!(meta.input_tokens, Some(100), "usage reported by the provider");
+    assert!(!ai_calls(&ai.received_requests().await.unwrap())[0].contains("reasoning_effort"), "not sent unless enabled");
+
+    let mut input = providers::ProviderInput { name: p.name.clone(), kind: p.kind, endpoint: p.endpoint.clone(), model: p.model.clone(), options: p.options.clone(), enabled: true, is_default: true, api_key: None };
+    input.options.send_effort = true;
+    providers::update(&s.db, &s.vault, &p.id, input).await.unwrap();
+    runner::review_remote(&s, &project.id, 7, &ReviewOverrides { effort: Some(EffortSetting::High), ..Default::default() }, CancellationToken::new()).await.unwrap();
+    let last = ai_calls(&ai.received_requests().await.unwrap()).pop().unwrap();
+    assert!(last.contains("\"reasoning_effort\":\"high\""), "{last}");
+}

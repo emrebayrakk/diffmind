@@ -48,13 +48,14 @@ pub struct ExecutionResult {
     pub agent_reports: Vec<AgentReport>,
     pub error: Option<String>,
     pub diff_cache: Option<ParsedDiff>,
+    pub meta: crate::models::ExecutionMeta,
 }
 
 pub async fn finish(db: &Db, id: &str, r: &ExecutionResult, findings: &[Finding]) -> Result<()> {
     let mut tx = db.begin().await?;
-    sqlx::query("UPDATE review_executions SET status=?, summary=?, overall_risk=?, limitations_json=?, recommendations_json=?, test_suggestions_json=?, agent_reports_json=?, diff_cache_json=?, error=?, completed_at=? WHERE id=?")
+    sqlx::query("UPDATE review_executions SET status=?, summary=?, overall_risk=?, limitations_json=?, recommendations_json=?, test_suggestions_json=?, agent_reports_json=?, diff_cache_json=?, error=?, completed_at=?, meta_json=? WHERE id=?")
         .bind(&r.status).bind(&r.summary).bind(&r.overall_risk).bind(json(&r.limitations)).bind(json(&r.general_recommendations))
-        .bind(json(&r.test_suggestions)).bind(json(&r.agent_reports)).bind(r.diff_cache.as_ref().map(json)).bind(&r.error).bind(now()).bind(id)
+        .bind(json(&r.test_suggestions)).bind(json(&r.agent_reports)).bind(r.diff_cache.as_ref().map(json)).bind(&r.error).bind(now()).bind(json(&r.meta)).bind(id)
         .execute(&mut *tx).await?;
     sqlx::query("DELETE FROM review_files WHERE execution_id = ?").bind(id).execute(&mut *tx).await?;
     for f in &r.files {
@@ -153,6 +154,7 @@ fn exec_row(r: &SqliteRow, files: Vec<FileCoverage>) -> ReviewExecution {
         general_recommendations: from_json(r.get("recommendations_json")),
         test_suggestions: from_json(r.get("test_suggestions_json")),
         agent_reports: from_json(r.get("agent_reports_json")),
+        meta: from_json(r.get("meta_json")),
         error: r.get("error"),
         started_at: r.get("started_at"),
         completed_at: r.get("completed_at"),

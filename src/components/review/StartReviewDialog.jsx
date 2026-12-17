@@ -3,7 +3,8 @@ import { Cloud, ShieldCheck, ShieldAlert, Sparkles } from 'lucide-react';
 import { api } from '@/services/api';
 import { useApp, attempt } from '@/stores/appStore';
 import { Modal } from '@/components/common/Dialog';
-import { Button, Field, Input, Select, Checkbox, Badge } from '@/components/common/ui';
+import { Button, Field, Input, Select, Checkbox, Badge, Segmented } from '@/components/common/ui';
+import { labelize } from '@/utils/format';
 import { LocalityBadge, kindLabel } from '@/components/common/domain';
 import { t } from '@/i18n';
 
@@ -20,6 +21,8 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
   const [model, setModel] = useState('');
   const [profileId, setProfileId] = useState(null);
   const [promptId, setPromptId] = useState(null);
+  const [extraIds, setExtraIds] = useState([]);
+  const [effort, setEffort] = useState('auto');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -34,6 +37,8 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
       setModel(s.review.model || '');
       setProfileId(s.review.profileId);
       setPromptId(s.review.promptId);
+      setExtraIds(s.review.extraPromptIds || []);
+      setEffort(s.review.effort || 'auto');
     });
     api.listProfiles().then(setProfiles).catch(() => {});
     api.listPrompts().then(setPrompts).catch(() => {});
@@ -50,7 +55,7 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
     try {
       for (const p of needConsent) await api.grantConsent(p.id);
       if (needConsent.length) await refreshSettings();
-      const overrides = { providerIds, model: model || null, profileId, promptId };
+      const overrides = { providerIds, model: model || null, profileId, promptId, extraPromptIds: extraIds.filter((x) => x !== promptId), effort };
       const ok = await attempt(() => onStart(overrides), t('Could not start review'));
       if (ok !== undefined) onClose();
     } finally {
@@ -104,6 +109,18 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
               <Select value={promptId} onChange={setPromptId} placeholder={t('project default')} options={prompts.filter((p) => p.enabled).map((p) => ({ value: p.id, label: p.name }))} />
             </Field>
           </div>
+          {prompts.filter((p) => p.enabled && p.id !== promptId).length > 0 && (
+            <Field label={t('Additional prompts')}>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border border-line p-2">
+                {prompts.filter((p) => p.enabled && p.id !== promptId).map((p) => (
+                  <Checkbox key={p.id} label={p.name} checked={extraIds.includes(p.id)} onChange={(v) => setExtraIds(v ? [...extraIds, p.id] : extraIds.filter((x) => x !== p.id))} />
+                ))}
+              </div>
+            </Field>
+          )}
+          <Field label={t('Effort')} hint={effort === 'auto' ? t('Chosen from the size and risk of the change.') : null}>
+            <Segmented value={effort} onChange={setEffort} options={['auto', 'low', 'medium', 'high'].map((x) => ({ value: x, label: labelize(x) }))} />
+          </Field>
           {blocked.length > 0 && (
             <div className="flex gap-2 rounded-md border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
               <ShieldAlert className="size-4 shrink-0" />
@@ -129,7 +146,7 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
           )}
           {needConsent.length === 0 && blocked.length === 0 && selected.every((p) => p.locality === 'local') && selected.length > 0 && (
             <div className="flex items-center gap-2 text-xs text-ok">
-              <ShieldCheck className="size-4" /> Inference stays on this computer.
+              <ShieldCheck className="size-4" /> {t('Inference stays on this computer.')}
             </div>
           )}
           {projectSettings && null}

@@ -11,10 +11,12 @@ use crate::localrepo::{self, LocalDiffMode};
 use crate::models::*;
 use crate::prompt::{ProjectReviewSettings, PromptContext};
 use crate::publishing::{self, auto_decision, AutoDecision, PublishOptions};
+use crate::memory;
+use crate::review::effort;
 use crate::review::engine::{run_review, ReviewInput, ReviewOutcome};
 use crate::{AppError, Result};
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -29,6 +31,92 @@ pub struct Prepared {
     pub cfg: ResolvedConfig,
     pub contents: HashMap<String, String>,
     pub ctx: PromptContext,
+    /// Cached project memory text (structure digest + notes).
+    pub memory: Option<String>,
+    /// Previously rejected findings (fingerprint, label).
+    pub rejected: Vec<(String, String)>,
+    /// Incremental re-review: files changed since `incremental_from`.
+    pub only_files: Option<HashSet<String>>,
+    pub incremental_from: Option<String>,
+}
+
+/// Load (and refresh when stale) the cached project memory. Failures never block a review.
+async fn project_memory(s: &Services, project: &Project, cfg: &ResolvedConfig, git_ref: &str, hosting: Option<&SharedHosting>) -> Option<String> {
+    if !cfg.settings.review.use_project_memory {
+        return None;
+    }
+    let mut mem = memory::get(&s.db, &project.id).await.ok()?;
+    if mem.is_stale(git_ref) {
+        let paths = match (hosting, &project.local_path) {
+            (Some(h), _) => h.list_tree(&project.repo_ref(), git_ref).await,
+            (None, Some(path)) => {
+                let path = path.clone();
+                tokio::task::spawn_blocking(move || localrepo::list_tree(&path)).await.map_err(|e| AppError::Other(e.to_string())).and_then(|r| r)
+            }
+            _ => Err(AppError::Invalid("no source for project tree".into())),
+        };
+        match paths {
+            Ok(p) if !p.is_empty() => {
+                if let Ok(m) = memory::save_digest(&s.db, &project.id, &p, git_ref).await {
+                    mem = m;
+                }
+            }
+            Ok(_) => {}
+            Err(e) => tracing::warn!("project memory refresh failed: {e}"),
+        }
+    }
+    let text = mem.prompt_text();
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// Rebuild the project structure memory now (Project → Overview → Refresh).
+pub async fn refresh_project_memory(s: &Services, project_id: &str) -> Result<memory::ProjectMemory> {
+    let project = projects::get(&s.db, project_id).await?;
+    let (paths, git_ref) = match (&project.connection_id, &project.local_path) {
+        (Some(conn), _) => {
+            let h = hosting::for_connection(&s.db, &s.vault, conn).await?;
+            let r = project.default_branch.clone().unwrap_or_else(|| "HEAD".into());
+            (h.list_tree(&project.repo_ref(), &r).await?, r)
+        }
+        (None, Some(path)) => {
+            let path = path.clone();
+            let p = tokio::task::spawn_blocking(move || localrepo::list_tree(&path)).await.map_err(|e| AppError::Other(e.to_string()))??;
+            (p, project.default_branch.clone().unwrap_or_else(|| "HEAD".into()))
+        }
+        _ => return Err(AppError::Invalid("no source for project tree".into())),
+    };
+    memory::save_digest(&s.db, project_id, &paths, &git_ref).await
+}
+
+async fn rejected_memory(s: &Services, project_id: &str, cfg: &ResolvedConfig) -> Vec<(String, String)> {
+    if !cfg.settings.review.remember_rejections {
+        return vec![];
+    }
+    memory::rejected_findings(&s.db, project_id, 20).await.unwrap_or_default()
+}
+
+/// Files changed since the last completed review of this request (None → full review).
+async fn incremental_scope(s: &Services, hosting: &SharedHosting, project: &Project, req: &ReviewRequest, cfg: &ResolvedConfig) -> (Option<HashSet<String>>, Option<String>) {
+    if !cfg.settings.review.incremental {
+        return (None, None);
+    }
+    let prev = executions::list(&s.db, &executions::ExecutionFilter { project_id: Some(project.id.clone()), request_number: Some(req.number), status: None, limit: Some(10) })
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .find(|e| matches!(e.status.as_str(), "completed" | "partially_completed") && e.head_sha.is_some());
+    let Some(prev_head) = prev.and_then(|e| e.head_sha) else { return (None, None) };
+    if prev_head == req.head_sha {
+        return (None, None); // explicit re-run of the same commit → full review
+    }
+    match hosting.changed_files_between(&project.repo_ref(), &prev_head, &req.head_sha).await {
+        Ok(Some(files)) => (Some(files.into_iter().collect()), Some(prev_head)),
+        Ok(None) => (None, None),
+        Err(e) => {
+            tracing::warn!("incremental comparison failed, doing a full review: {e}");
+            (None, None)
+        }
+    }
 }
 
 fn project_settings_for_prompt(cfg: &ResolvedConfig) -> ProjectReviewSettings {
@@ -50,14 +138,22 @@ pub async fn prepare_remote(s: &Services, project: &Project, number: u64, ov: &R
     let diff = hosting.get_diff(&repo, &request).await?;
     let paths: Vec<String> = diff.files.iter().map(|f| f.path().to_string()).collect();
     let cfg = resolve(s, &project.id, Some(&request), &paths, ov).await?;
+    let (only_files, incremental_from) = incremental_scope(s, &hosting, project, &request, &cfg).await;
+    let filter = FileFilter::new(&cfg.include, &cfg.exclude);
+    let reviewable: Vec<&DiffFile> = diff
+        .files
+        .iter()
+        .filter(|f| filter.decide(f) == FilterDecision::Include)
+        .filter(|f| only_files.as_ref().map(|o| o.contains(f.path())).unwrap_or(true))
+        .collect();
+    // Low effort reviews the diff only: don't spend API calls fetching surrounding code.
+    let pre = effort::decide(cfg.settings.review.effort, &reviewable);
 
     let mut contents = HashMap::new();
-    if cfg.scope != ContextScope::DiffOnly {
-        let filter = FileFilter::new(&cfg.include, &cfg.exclude);
-        let wanted: Vec<String> = diff
-            .files
+    if cfg.scope != ContextScope::DiffOnly && pre.scope != ContextScope::DiffOnly {
+        let wanted: Vec<String> = reviewable
             .iter()
-            .filter(|f| f.status != FileStatus::Deleted && filter.decide(f) == FilterDecision::Include)
+            .filter(|f| f.status != FileStatus::Deleted)
             .map(|f| f.path().to_string())
             .take(MAX_CONTEXT_FILES)
             .collect();
@@ -84,6 +180,8 @@ pub async fn prepare_remote(s: &Services, project: &Project, number: u64, ov: &R
             }
         }
     }
+    let memory = project_memory(s, project, &cfg, &request.target_branch, Some(&hosting)).await;
+    let rejected = rejected_memory(s, &project.id, &cfg).await;
     let ctx = PromptContext {
         project_name: project.name.clone(),
         project_description: project.description.clone().unwrap_or_default(),
@@ -98,7 +196,7 @@ pub async fn prepare_remote(s: &Services, project: &Project, number: u64, ov: &R
         review_focus: cfg.categories.clone(),
         commit_messages: vec![],
     };
-    Ok(Prepared { project: project.clone(), hosting: Some(hosting), request: Some(request), diff, cfg, contents, ctx })
+    Ok(Prepared { project: project.clone(), hosting: Some(hosting), request: Some(request), diff, cfg, contents, ctx, memory, rejected, only_files, incremental_from })
 }
 
 pub async fn prepare_local(s: &Services, project: &Project, mode: &LocalDiffMode, ov: &ReviewOverrides) -> Result<(Prepared, localrepo::LocalDiff)> {
@@ -120,7 +218,9 @@ pub async fn prepare_local(s: &Services, project: &Project, mode: &LocalDiffMode
         commit_messages: ld.commit_messages.clone(),
         ..Default::default()
     };
-    Ok((Prepared { project: project.clone(), hosting: None, request: None, diff: ld.diff.clone(), cfg, contents: ld.contents.clone(), ctx }, ld))
+    let memory = project_memory(s, project, &cfg, project.default_branch.as_deref().unwrap_or("HEAD"), None).await;
+    let rejected = rejected_memory(s, &project.id, &cfg).await;
+    Ok((Prepared { project: project.clone(), hosting: None, request: None, diff: ld.diff.clone(), cfg, contents: ld.contents.clone(), ctx, memory, rejected, only_files: None, incremental_from: None }, ld))
 }
 
 /// Run the AI review for a prepared request and persist the execution. Returns execution id.
@@ -170,7 +270,15 @@ pub async fn execute(s: &Services, p: &Prepared, job_id: Option<&str>, source: &
         ctx: p.ctx.clone(),
         settings: project_settings_for_prompt(&p.cfg),
         profile_instructions: p.cfg.profile.as_ref().and_then(|x| x.instructions.clone()),
-        custom_prompt: p.cfg.prompt.as_ref().map(|x| x.content.clone()),
+        prompts: p.cfg.prompt_pairs(),
+        prompt_mode: p.cfg.settings.review.prompt_mode,
+        project_rules: Some(p.cfg.settings.review.project_rules.clone()).filter(|r| !r.trim().is_empty()),
+        project_memory: p.memory.clone(),
+        rejected: p.rejected.clone(),
+        effort: p.cfg.settings.review.effort,
+        light_model: p.cfg.settings.review.light_model.clone(),
+        only_files: p.only_files.clone(),
+        incremental_from: p.incremental_from.clone(),
         include_patterns: p.cfg.include.clone(),
         exclude_patterns: p.cfg.exclude.clone(),
         scope: p.cfg.scope,
@@ -216,6 +324,7 @@ pub async fn execute(s: &Services, p: &Prepared, job_id: Option<&str>, source: &
             general_recommendations: outcome.general_recommendations.clone(),
             test_suggestions: outcome.test_suggestions.clone(),
             agent_reports: outcome.agent_reports.clone(),
+            meta: outcome.meta.clone(),
             error: None,
             diff_cache: app.cache_source_code.then(|| p.diff.clone()),
         },

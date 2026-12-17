@@ -71,7 +71,7 @@ impl CliAgent {
     }
 
     /// Build (args, stdin, output file) for a review run.
-    fn build_invocation(&self, model: Option<&str>, prompt: &str, ws: &std::path::Path) -> Result<(Vec<String>, Option<String>, Option<PathBuf>)> {
+    fn build_invocation(&self, model: Option<&str>, effort: Option<&str>, prompt: &str, ws: &std::path::Path) -> Result<(Vec<String>, Option<String>, Option<PathBuf>)> {
         let mut args: Vec<String> = vec![];
         match self.cfg.kind {
             ProviderKind::ClaudeCode => {
@@ -85,6 +85,10 @@ impl CliAgent {
                 );
                 if let Some(m) = model {
                     args.extend(["--model".to_string(), m.to_string()]);
+                }
+                // Documented: --effort <low|medium|high|xhigh|max>
+                if let Some(e) = effort {
+                    args.extend(["--effort".to_string(), e.to_string()]);
                 }
                 Ok((args, Some(prompt.to_string()), None))
             }
@@ -106,6 +110,10 @@ impl CliAgent {
                 if let Some(m) = model {
                     args.extend(["-m".to_string(), m.to_string()]);
                 }
+                // Documented config key, overridden per run with `-c key=value`.
+                if let Some(e) = effort {
+                    args.extend(["-c".to_string(), format!("model_reasoning_effort={e}")]);
+                }
                 args.push("-".into());
                 Ok((args, Some(prompt.to_string()), Some(out)))
             }
@@ -117,15 +125,23 @@ impl CliAgent {
                     std::fs::write(&input_file, prompt)?;
                 }
                 for a in &g.args {
-                    if a.contains("{{MODEL}}") && model.is_none() {
+                    if (a.contains("{{MODEL}}") && model.is_none()) || (a.contains("{{EFFORT}}") && effort.is_none()) {
                         continue;
                     }
-                    args.push(a.replace("{{MODEL}}", model.unwrap_or("")).replace("{{INPUT_FILE}}", &input_file.to_string_lossy()));
+                    args.push(a.replace("{{MODEL}}", model.unwrap_or("")).replace("{{EFFORT}}", effort.unwrap_or("")).replace("{{INPUT_FILE}}", &input_file.to_string_lossy()));
                 }
                 Ok((args, if use_file { None } else { Some(prompt.to_string()) }, None))
             }
             _ => Err(AppError::Invalid("not a CLI provider".into())),
         }
+    }
+
+    /// Token usage reported in Claude Code's JSON result, when present.
+    fn claude_usage(stdout: &str) -> (Option<u64>, Option<u64>) {
+        let Ok(v) = serde_json::from_str::<Value>(stdout.trim()) else { return (None, None) };
+        let u = v.get("usage");
+        let input = u.map(|u| ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"].iter().filter_map(|k| u.get(*k).and_then(|x| x.as_u64())).sum::<u64>()).filter(|n| *n > 0);
+        (input, u.and_then(|u| u.get("output_tokens")).and_then(|x| x.as_u64()))
     }
 
     fn parse_output(&self, stdout: &str, out_file: Option<&PathBuf>) -> Result<String> {
@@ -250,7 +266,8 @@ impl AiProvider for CliAgent {
         let ws = isolated_workspace()?;
         let model = self.model_for(req);
         let prompt = Self::full_prompt(req);
-        let (args, stdin, out_file) = self.build_invocation(model.as_deref(), &prompt, ws.path())?;
+        let effort = req.effort.map(|e| e.as_str());
+        let (args, stdin, out_file) = self.build_invocation(model.as_deref(), effort, &prompt, ws.path())?;
         let env = match self.cfg.kind {
             ProviderKind::GenericCli => self.generic()?.env.clone(),
             _ => vec![],
@@ -275,7 +292,8 @@ impl AiProvider for CliAgent {
         if text.trim().is_empty() {
             return Err(AppError::Ai(format!("{} returned an empty response", self.cfg.name)));
         }
-        Ok(AiResponse { text, model: model.unwrap_or_else(|| "default".into()), duration: out.duration, input_tokens: None, output_tokens: None })
+        let (input_tokens, output_tokens) = if self.cfg.kind == ProviderKind::ClaudeCode { Self::claude_usage(&out.stdout) } else { (None, None) };
+        Ok(AiResponse { text, model: model.unwrap_or_else(|| "default".into()), duration: out.duration, input_tokens, output_tokens })
     }
 }
 
@@ -305,7 +323,8 @@ mod tests {
     #[test]
     fn claude_invocation_disables_tools_and_uses_stdin() {
         let a = CliAgent::new(cfg(ProviderKind::ClaudeCode));
-        let (args, stdin, _) = a.build_invocation(Some("sonnet"), "BIG PROMPT", std::path::Path::new(".")).unwrap();
+        let (args, stdin, _) = a.build_invocation(Some("sonnet"), Some("low"), "BIG PROMPT", std::path::Path::new(".")).unwrap();
+        assert!(args.windows(2).any(|w| w[0] == "--effort" && w[1] == "low"));
         assert!(args.windows(2).any(|w| w[0] == "--tools" && w[1].is_empty()));
         assert!(args.contains(&"--strict-mcp-config".to_string()));
         assert!(args.windows(2).any(|w| w[0] == "--model" && w[1] == "sonnet"));
@@ -316,7 +335,8 @@ mod tests {
     #[test]
     fn codex_invocation_is_read_only() {
         let a = CliAgent::new(cfg(ProviderKind::CodexCli));
-        let (args, stdin, out) = a.build_invocation(None, "P", std::path::Path::new("/tmp/ws")).unwrap();
+        let (args, stdin, out) = a.build_invocation(None, Some("high"), "P", std::path::Path::new("/tmp/ws")).unwrap();
+        assert!(args.windows(2).any(|w| w[0] == "-c" && w[1] == "model_reasoning_effort=high"));
         assert!(args.windows(2).any(|w| w[0] == "--sandbox" && w[1] == "read-only"));
         assert_eq!(args.last().unwrap(), "-");
         assert!(out.is_some());
@@ -330,5 +350,6 @@ mod tests {
         assert!(a.parse_output(r#"{"is_error":true,"result":"Credit balance too low"}"#, None).is_err());
         let g = CliAgent::new(cfg(ProviderKind::GeminiCli));
         assert_eq!(g.parse_output(r#"{"response":"ok","stats":{}}"#, None).unwrap(), "ok");
+        assert_eq!(CliAgent::claude_usage(r#"{"result":"x","usage":{"input_tokens":100,"cache_read_input_tokens":900,"output_tokens":50}}"#), (Some(1000), Some(50)));
     }
 }

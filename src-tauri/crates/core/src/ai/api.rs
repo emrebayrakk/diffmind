@@ -115,6 +115,12 @@ impl AiProvider for OpenAiCompatible {
         if let Some(t) = req.temperature.or(self.cfg.options.temperature) {
             body["temperature"] = json!(t);
         }
+        // Reasoning models only (opt-in per provider): documented `reasoning_effort`.
+        if self.cfg.options.send_effort {
+            if let Some(e) = req.effort {
+                body["reasoning_effort"] = json!(e.as_str());
+            }
+        }
         let started = Instant::now();
         let v: Value = cancellable(&cancel, async {
             let r = h::send(&self.cfg.name, 2, || self.req(reqwest::Method::POST, "/chat/completions").json(&body)).await?;
@@ -179,12 +185,18 @@ impl AiProvider for Anthropic {
     }
     async fn complete(&self, req: &AiRequest, cancel: CancellationToken) -> Result<AiResponse> {
         let model = require_model(self.model_for(req), "Anthropic")?;
+        // The system prompt is stable across chunks and reviews of a project: cache it.
         let mut body = json!({
             "model": model,
             "max_tokens": req.max_output_tokens.or(self.cfg.options.max_output_tokens).unwrap_or(8192),
-            "system": req.system,
+            "system": [{ "type": "text", "text": req.system, "cache_control": { "type": "ephemeral" } }],
             "messages": [{ "role": "user", "content": req.user }],
         });
+        if self.cfg.options.send_effort {
+            if let Some(e) = req.effort {
+                body["output_config"] = json!({ "effort": e.as_str() });
+            }
+        }
         if let Some(t) = req.temperature.or(self.cfg.options.temperature) {
             body["temperature"] = json!(t);
         }
@@ -206,7 +218,10 @@ impl AiProvider for Anthropic {
             text,
             model: v.get("model").and_then(|x| x.as_str()).unwrap_or(&model).to_string(),
             duration: started.elapsed(),
-            input_tokens: v.pointer("/usage/input_tokens").and_then(|x| x.as_u64()),
+            input_tokens: ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
+                .iter()
+                .filter_map(|k| v.pointer(&format!("/usage/{k}")).and_then(|x| x.as_u64()))
+                .reduce(|a, b| a + b),
             output_tokens: v.pointer("/usage/output_tokens").and_then(|x| x.as_u64()),
         })
     }

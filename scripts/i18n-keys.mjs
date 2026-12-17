@@ -8,7 +8,7 @@ export const ENUM_VALUES = [
   'bug', 'security', 'performance', 'reliability', 'database', 'business_logic', 'architecture', 'maintainability', 'testing',
   'critical', 'high', 'medium', 'low', 'informational',
   'opened', 'reopened', 'new_commits', 'ready_for_review', 'label_added', 'target_branch_changed', 'manual',
-  'light', 'standard', 'deep', 'selective', 'full_auto',
+  'light', 'standard', 'deep', 'selective', 'full_auto', 'auto',
   'connection · created', 'connection · updated', 'connection · deleted', 'project · imported', 'project · deleted', 'project · settings_updated',
   'provider · created', 'privacy · consent_granted', 'privacy · consent_revoked', 'settings · updated', 'automation · paused', 'automation · resumed',
   'automation · recovered', 'connected', 'untested', 'unknown', 'general', 'inline', 'summary', 'review_comment', 'approved', 'commented', 'changes_requested', 'dismissed', 'merged', 'closed', 'automation', 'local', 'not_found', 'invalid', 'auth', 'forbidden', 'rate_limited', 'remote', 'network', 'ai', 'ai_output', 'process', 'timeout', 'privacy', 'vault', 'git', 'other', 'review · completed', 'publish · auto', 'publish · manual', 'history · cleared', 'config · imported',

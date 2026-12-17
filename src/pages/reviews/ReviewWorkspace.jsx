@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Send, Columns2, Rows3, FileCode, FileX, ChevronLeft, AlertTriangle, CheckCheck, Filter, Info, ExternalLink } from 'lucide-react';
+import { Send, Columns2, Rows3, FileCode, FileX, ChevronLeft, AlertTriangle, CheckCheck, Filter, Info, ExternalLink, Gauge, Brain, GitCompare } from 'lucide-react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { api } from '@/services/api';
 import { attempt, toast } from '@/stores/appStore';
@@ -169,12 +169,13 @@ export function ReviewWorkspace() {
                 <Badge tone={{ critical: 'danger', high: 'danger', medium: 'warn', low: 'blue' }[e.overallRisk] || 'neutral'}>{e.overallRisk || '—'}</Badge>
               </div>
               <SeverityBreakdown findings={findings} />
+              <CostPanel meta={e.meta} />
               <p className="whitespace-pre-wrap leading-relaxed text-dim">{e.summary || t('No summary.')}</p>
               {e.agentReports.length > 1 && (
                 <div>
                   <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-faint">{t('Agents')}</div>
-                  {e.agentReports.map((a) => (
-                    <div key={a.providerId} className="mb-1 flex items-center justify-between rounded border border-line px-2 py-1 text-xs">
+                  {e.agentReports.map((a, i) => (
+                    <div key={`${a.providerId}-${i}`} className="mb-1 flex items-center justify-between rounded border border-line px-2 py-1 text-xs">
                       <span className="text-fg">{a.providerName} <span className="text-faint">· {a.model}</span></span>
                       <span className={a.ok ? 'text-dim' : 'text-danger'}>{a.ok ? `${t('{n} findings', { n: a.findingCount })} · ${(a.durationMs / 1000).toFixed(0)}s` : t('failed')}</span>
                     </div>
@@ -269,6 +270,37 @@ function List({ title, items }) {
       <ul className="list-disc space-y-1 pl-4 text-xs text-dim">
         {items.map((x, i) => <li key={i}>{x}</li>)}
       </ul>
+    </div>
+  );
+}
+
+const fmtTokens = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
+
+/** Effort, prompts and token usage of one review. */
+function CostPanel({ meta }) {
+  if (!meta || !meta.effort) return null;
+  const used = meta.inputTokens ?? meta.estimatedInputTokens;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-line bg-panel-2/60 p-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-faint"><Gauge className="size-3.5" />{t('Effort')}</span>
+        <Tooltip content={meta.effortReason || ''}><Badge tone={{ low: 'ok', medium: 'blue', high: 'warn' }[meta.effort] || 'neutral'}>{labelize(meta.effort)}</Badge></Tooltip>
+      </div>
+      {meta.effortReason && <div className="text-[11px] text-faint">{meta.effortReason}</div>}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-faint">{meta.inputTokens != null ? t('Input tokens') : t('Input tokens (estimated)')}</span>
+        <span className="font-mono text-dim">{fmtTokens(used)}{meta.outputTokens != null ? ` → ${fmtTokens(meta.outputTokens)}` : ''}</span>
+      </div>
+      {meta.promptNames?.length > 1 && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-faint">{meta.promptMode === 'separate' ? t('Prompts (separate passes)') : t('Prompts (combined)')}</span>
+          <span className="truncate text-right text-dim">{meta.promptNames.join(', ')}</span>
+        </div>
+      )}
+      {meta.incrementalFrom && (
+        <div className="flex items-center gap-1.5 text-dim"><GitCompare className="size-3.5 text-accent-2" />{t('Incremental: {n} unchanged file(s) skipped since {sha}', { n: meta.skippedUnchangedFiles, sha: meta.incrementalFrom.slice(0, 7) })}</div>
+      )}
+      {meta.usedProjectMemory && <div className="flex items-center gap-1.5 text-dim"><Brain className="size-3.5 text-accent-2" />{t('Project memory used')}</div>}
     </div>
   );
 }

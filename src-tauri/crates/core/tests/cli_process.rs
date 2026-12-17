@@ -38,7 +38,7 @@ fn generic(mode: &str, output_format: &str, field: Option<&str>, timeout: u64) -
 }
 
 fn req() -> AiRequest {
-    AiRequest { system: "sys".into(), user: "<file path=\"src/a.rs\">\n    1     1  fn a() {}\n          2 +fn b() {}\n</file>".into(), model: None, max_output_tokens: None, temperature: None, json: true }
+    AiRequest { system: "sys".into(), user: "<file path=\"src/a.rs\">\n1 fn a() {}\n2+fn b() {}\n</file>".into(), model: None, max_output_tokens: None, temperature: None, json: true, effort: None }
 }
 
 #[tokio::test]

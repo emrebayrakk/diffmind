@@ -270,21 +270,25 @@ fn hunk_label(h: &Hunk) -> String {
     format!("-{},{} +{},{}", h.old_start, h.old_lines, h.new_start, h.new_lines)
 }
 
-/// Render a file back to unified-diff text with explicit line numbers, for AI prompts.
-/// Format per line: `<old>|<new>| <marker><content>`.
+/// Render a file as compact numbered diff text for AI prompts (one number per row):
+/// `<n><marker><content>` where "+" and " " rows carry the new-file line number and "-" rows
+/// the old-file line number. Trailing whitespace is dropped.
 pub fn render_numbered(file: &DiffFile) -> String {
     let mut out = String::new();
     for h in &file.hunks {
-        out.push_str(&format!("@@ -{},{} +{},{} @@ {}\n", h.old_start, h.old_lines, h.new_start, h.new_lines, h.header));
+        let header = h.header.trim();
+        if header.is_empty() {
+            out.push_str(&format!("@@ -{},{} +{},{} @@\n", h.old_start, h.old_lines, h.new_start, h.new_lines));
+        } else {
+            out.push_str(&format!("@@ -{},{} +{},{} @@ {header}\n", h.old_start, h.old_lines, h.new_start, h.new_lines));
+        }
         for l in &h.lines {
-            let o = l.old_line.map(|n| n.to_string()).unwrap_or_default();
-            let n = l.new_line.map(|n| n.to_string()).unwrap_or_default();
-            let m = match l.kind {
-                LineKind::Add => '+',
-                LineKind::Del => '-',
-                LineKind::Context => ' ',
+            let (n, m) = match l.kind {
+                LineKind::Add => (l.new_line, '+'),
+                LineKind::Del => (l.old_line, '-'),
+                LineKind::Context => (l.new_line, ' '),
             };
-            out.push_str(&format!("{o:>5} {n:>5} {m}{}\n", l.content));
+            out.push_str(&format!("{}{m}{}\n", n.unwrap_or(0), l.content.trim_end()));
         }
     }
     out
@@ -415,7 +419,8 @@ Binary files a/img.png and b/img.png differ
     fn render_numbered_contains_line_numbers() {
         let d = parse_unified_diff(GIT_DIFF);
         let r = render_numbered(&d.files[0]);
-        assert!(r.contains("    2       -const b = 2;"));
-        assert!(r.contains("          3 +const c = 4;"));
+        assert!(r.contains("\n2-const b = 2;\n"));
+        assert!(r.contains("\n3+const c = 4;\n"));
+        assert!(r.contains("\n4 function f() {\n"));
     }
 }

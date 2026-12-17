@@ -222,6 +222,31 @@ impl CodeHostingProvider for GitLab {
             .cloned()
     }
 
+    async fn list_tree(&self, repo: &RepoRef, git_ref: &str) -> Result<Vec<String>> {
+        let items = self
+            .get_paged(&format!("/projects/{}/repository/tree?recursive=true&per_page=100&ref={}", Self::pid(repo), urlencoding::encode(git_ref)), 30)
+            .await?;
+        Ok(items.iter().filter(|e| e.get("type").and_then(|x| x.as_str()) == Some("blob")).filter_map(|e| e.get("path").and_then(|p| p.as_str()).map(String::from)).collect())
+    }
+
+    async fn changed_files_between(&self, repo: &RepoRef, base: &str, head: &str) -> Result<Option<Vec<String>>> {
+        let path = format!("/projects/{}/repository/compare?from={}&to={}&straight=true", Self::pid(repo), urlencoding::encode(base), urlencoding::encode(head));
+        match self.get_json(&path).await {
+            Ok(v) => {
+                // `from` must be an ancestor of `to`; otherwise the history was rewritten.
+                let commits = v.get("commits").and_then(|c| c.as_array()).map(|a| a.len()).unwrap_or(0);
+                if commits == 0 && base != head {
+                    return Ok(None);
+                }
+                Ok(v.get("diffs").and_then(|d| d.as_array()).map(|a| {
+                    a.iter().filter_map(|d| d.get("new_path").or(d.get("old_path")).and_then(|x| x.as_str()).map(String::from)).collect()
+                }))
+            }
+            Err(AppError::NotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     async fn list_repositories(&self, f: &RepositoryFilter) -> Result<Vec<RemoteRepository>> {
         let mut path = "/projects?membership=true&archived=false&order_by=last_activity_at&sort=desc&per_page=100".to_string();
         if let Some(q) = f.search.as_deref().filter(|q| !q.is_empty()) {

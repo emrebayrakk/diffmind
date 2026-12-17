@@ -111,6 +111,20 @@ fn diff_to_text(diff: &git2::Diff) -> Result<String> {
     Ok(out)
 }
 
+/// All file paths in the HEAD tree (read-only), for the cached project memory.
+pub fn list_tree(path: &str) -> Result<Vec<String>> {
+    let repo = open(path)?;
+    let tree = repo.head()?.peel_to_tree()?;
+    let mut out = vec![];
+    tree.walk(git2::TreeWalkMode::PreOrder, |root, entry| {
+        if entry.kind() == Some(git2::ObjectType::Blob) {
+            out.push(format!("{root}{}", entry.name().unwrap_or_default()));
+        }
+        git2::TreeWalkResult::Ok
+    })?;
+    Ok(out)
+}
+
 pub struct LocalDiff {
     pub diff: ParsedDiff,
     pub base_label: String,

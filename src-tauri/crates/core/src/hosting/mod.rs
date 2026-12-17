@@ -25,6 +25,11 @@ pub trait CodeHostingProvider: Send + Sync {
     async fn publish_review(&self, repo: &RepoRef, req: &PublishReviewRequest) -> Result<PublishReviewResponse>;
     /// Login of the authenticated user (for "assigned to me" filters).
     async fn current_user(&self) -> Result<String>;
+    /// All file paths at `git_ref` (for the cached project memory). May be truncated for huge repos.
+    async fn list_tree(&self, repo: &RepoRef, git_ref: &str) -> Result<Vec<String>>;
+    /// Files changed between two commits, or `None` when the comparison is not possible
+    /// (e.g. history was rewritten). Used for incremental re-reviews.
+    async fn changed_files_between(&self, repo: &RepoRef, base: &str, head: &str) -> Result<Option<Vec<String>>>;
 }
 
 pub type SharedHosting = Arc<dyn CodeHostingProvider>;

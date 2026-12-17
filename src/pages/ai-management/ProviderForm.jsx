@@ -105,6 +105,13 @@ export function ProviderForm({ open, onClose, initial, defaultKind, onSave }) {
           <>
             <Field label={t('Max output tokens')}><Input type="number" value={f.options.maxOutputTokens ?? ''} onChange={(e) => opt({ maxOutputTokens: e.target.value })} placeholder="8192" /></Field>
             <Field label={t('Temperature (optional)')}><Input type="number" step={0.1} min={0} max={2} value={f.options.temperature ?? ''} onChange={(e) => opt({ temperature: e.target.value })} placeholder={t('provider default')} /></Field>
+            {['openai', 'anthropic', 'openai_compatible'].includes(f.kind) && (
+              <Checkbox
+                label={t('Send reasoning effort (reasoning models only)')}
+                checked={!!f.options.sendEffort}
+                onChange={(v) => opt({ sendEffort: v })}
+              />
+            )}
           </>
         )}
         <Field label={t('Context window (tokens)')} hint={t('Used to split large diffs into chunks')}>

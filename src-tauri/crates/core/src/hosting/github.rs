@@ -170,6 +170,14 @@ impl CodeHostingProvider for GitHub {
             .cloned()
     }
 
+    async fn list_tree(&self, repo: &RepoRef, git_ref: &str) -> Result<Vec<String>> {
+        self.tree(repo, git_ref).await
+    }
+
+    async fn changed_files_between(&self, repo: &RepoRef, base: &str, head: &str) -> Result<Option<Vec<String>>> {
+        self.compare(repo, base, head).await
+    }
+
     async fn list_repositories(&self, f: &RepositoryFilter) -> Result<Vec<RemoteRepository>> {
         let items = self.get_paged("/user/repos?per_page=100&sort=updated", 10).await?;
         let q = f.search.as_deref().map(str::to_lowercase).filter(|q| !q.is_empty());
@@ -406,6 +414,28 @@ impl CodeHostingProvider for GitHub {
 }
 
 impl GitHub {
+    async fn tree(&self, repo: &RepoRef, git_ref: &str) -> Result<Vec<String>> {
+        let v = self.get_json(&format!("/repos/{}/git/trees/{}?recursive=1", repo.full_name, urlencoding::encode(git_ref))).await?;
+        Ok(v.get("tree")
+            .and_then(|t| t.as_array())
+            .map(|a| a.iter().filter(|e| e.get("type").and_then(|x| x.as_str()) == Some("blob")).filter_map(|e| e.get("path").and_then(|p| p.as_str()).map(String::from)).collect())
+            .unwrap_or_default())
+    }
+
+    async fn compare(&self, repo: &RepoRef, base: &str, head: &str) -> Result<Option<Vec<String>>> {
+        match self.get_json(&format!("/repos/{}/compare/{}...{}", repo.full_name, base, head)).await {
+            Ok(v) => {
+                // Only a fast-forward ("ahead") comparison is a valid incremental base.
+                if v.get("status").and_then(|s| s.as_str()) != Some("ahead") {
+                    return Ok(None);
+                }
+                Ok(v.get("files").and_then(|f| f.as_array()).map(|a| a.iter().filter_map(|f| f.get("filename").and_then(|x| x.as_str()).map(String::from)).collect()))
+            }
+            Err(AppError::NotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     async fn issue_comment(&self, repo: &RepoRef, number: u64, body: &str, finding_id: Option<String>, kind: &str) -> CommentPublishResult {
         let path = format!("/repos/{}/issues/{number}/comments", repo.full_name);
         let payload = json!({ "body": body });

@@ -176,6 +176,7 @@ pub fn localize_execution(e: &mut ReviewExecution) {
     for a in e.agent_reports.iter_mut() {
         opt(&mut a.error);
     }
+    opt(&mut e.meta.effort_reason);
 }
 
 /// Limitations are "<provider>: <message>" (handled by the prefix rule) or AI-written text.

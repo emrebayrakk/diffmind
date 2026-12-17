@@ -16,6 +16,8 @@ pub struct ResolvedConfig {
     pub profile: Option<ReviewProfile>,
     pub providers: Vec<(AiProviderConfig, Option<String>)>,
     pub prompt: Option<Prompt>,
+    /// Extra prompts applied together with `prompt`.
+    pub extra_prompts: Vec<Prompt>,
     pub intensity: ReviewIntensity,
     pub scope: ContextScope,
     pub min_severity: Severity,
@@ -35,6 +37,10 @@ pub struct ReviewOverrides {
     pub provider_ids: Vec<String>,
     pub model: Option<String>,
     pub prompt_id: Option<String>,
+    /// Replaces the project's extra prompts for this review.
+    pub extra_prompt_ids: Option<Vec<String>>,
+    pub effort: Option<EffortSetting>,
+    pub prompt_mode: Option<PromptMode>,
 }
 
 fn pick_profile_rule(settings: &ProjectSettings, req: Option<&ReviewRequest>, paths: &[String]) -> Option<String> {
@@ -53,7 +59,16 @@ fn pick_profile_rule(settings: &ProjectSettings, req: Option<&ReviewRequest>, pa
 }
 
 pub async fn resolve(s: &Services, project_id: &str, req: Option<&ReviewRequest>, paths: &[String], ov: &ReviewOverrides) -> Result<ResolvedConfig> {
-    let settings = database::projects::get_settings(&s.db, project_id).await?;
+    let mut settings = database::projects::get_settings(&s.db, project_id).await?;
+    if let Some(ids) = &ov.extra_prompt_ids {
+        settings.review.extra_prompt_ids = ids.clone();
+    }
+    if let Some(e) = ov.effort {
+        settings.review.effort = e;
+    }
+    if let Some(m) = ov.prompt_mode {
+        settings.review.prompt_mode = m;
+    }
     let app = database::settings::get(&s.db).await?;
     let lang = crate::i18n::Lang::parse(settings.review.language.as_deref().filter(|l| !l.is_empty()).unwrap_or(&app.language));
     let profile_id = ov.profile_id.clone().or_else(|| pick_profile_rule(&settings, req, paths)).or(settings.review.profile_id.clone());
@@ -102,6 +117,17 @@ pub async fn resolve(s: &Services, project_id: &str, req: Option<&ReviewRequest>
         Some(id) => Some(prompts::get(&s.db, &id).await?),
         None => prompts::get_default(&s.db).await?,
     };
+    let mut extra_prompts = vec![];
+    for id in &settings.review.extra_prompt_ids {
+        if prompt.as_ref().is_some_and(|p| &p.id == id) {
+            continue;
+        }
+        if let Ok(p) = prompts::get(&s.db, id).await {
+            if p.enabled {
+                extra_prompts.push(p);
+            }
+        }
+    }
     let mut exclude = settings.review.excluded_patterns.clone();
     if let Some(p) = &profile {
         exclude.extend(p.excluded_files.iter().cloned());
@@ -120,6 +146,7 @@ pub async fn resolve(s: &Services, project_id: &str, req: Option<&ReviewRequest>
         include: settings.review.included_patterns.clone(),
         comment_format: profile.as_ref().and_then(|p| p.comment_format.clone()),
         lang,
+        extra_prompts,
         categories,
         exclude,
         prompt,
@@ -141,13 +168,19 @@ impl ResolvedConfig {
             ensure_allowed(cfg, &app)?;
             let key = providers::api_key(&s.db, &s.vault, &cfg.id).await?;
             let provider: SharedAi = ai::build(cfg.clone(), key)?;
-            out.push(crate::review::engine::AgentSpec { provider, model: model.clone() });
+            out.push(crate::review::engine::AgentSpec::new(provider, model.clone()));
         }
         Ok(out)
     }
 
     pub fn prompt_version_label(&self) -> Option<String> {
-        self.prompt.as_ref().map(|p| format!("{}@{}", p.id, p.version))
+        let all: Vec<String> = self.prompt.iter().chain(self.extra_prompts.iter()).map(|p| format!("{}@{}", p.id, p.version)).collect();
+        (!all.is_empty()).then(|| all.join("+"))
+    }
+
+    /// (name, content) of every prompt applied in this review, main prompt first.
+    pub fn prompt_pairs(&self) -> Vec<(String, String)> {
+        self.prompt.iter().chain(self.extra_prompts.iter()).map(|p| (p.name.clone(), p.content.clone())).collect()
     }
 
     /// Review fingerprint (spec §11.6): same request + head + effective configuration.
@@ -156,6 +189,8 @@ impl ResolvedConfig {
         let relevant = serde_json::json!({
             "sev": self.min_severity, "conf": self.min_confidence, "cat": self.categories, "inc": self.include, "exc": self.exclude,
             "int": self.intensity, "scope": self.scope, "lang": self.lang,
+            "rules": sha256_hex(&self.settings.review.project_rules), "effort": self.settings.review.effort,
+            "mode": self.settings.review.prompt_mode, "light": self.settings.review.light_model,
         });
         sha256_hex(&format!(
             "{}|{}|{}|{}|{}|{}|{}|{}|{}",
