@@ -140,7 +140,8 @@ export function AutomationCenter() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'overview';
   const [ov, setOv] = useState(null);
-  const load = () => api.automationOverview().then(setOv).catch(() => {});
+  const [loadError, setLoadError] = useState(null);
+  const load = () => api.automationOverview().then((v) => { setOv(v); setLoadError(null); }).catch((e) => setLoadError(e?.message || String(e)));
   useEffect(() => {
     load();
     const offs = [onEvent(EVENTS.jobUpdated, load), onEvent(EVENTS.syncCompleted, load), onEvent(EVENTS.automationStatus, load)];
@@ -170,7 +171,14 @@ export function AutomationCenter() {
       </div>
       <div className="space-y-4 p-6">
         {tab === 'overview' && (
-          !ov ? <Skeleton className="h-40" /> : (
+          !ov ? (loadError ? (
+            <Card className="border-danger/40 p-4 text-[13px]">
+              <div className="font-semibold text-danger">{t('Automation status could not be loaded')}</div>
+              <div className="mt-1 text-dim">{loadError}</div>
+              <div className="mt-2 text-xs text-faint">{t('If this mentions the database, quit DiffMind from the tray and start it again; it checks and repairs the database at startup.')}</div>
+              <Button size="sm" className="mt-3" onClick={load}>{t('Retry')}</Button>
+            </Card>
+          ) : <Skeleton className="h-40" />) : (
             <>
               <div className="grid grid-cols-6 gap-3">
                 <Stat label={t('Automated projects')} value={`${ov.automatedProjects}/${ov.activeProjects}`} icon={Settings2} />

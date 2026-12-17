@@ -10,6 +10,8 @@ pub struct AppState {
     pub scheduler: Mutex<Option<SchedulerHandle>>,
     pub data_dir: PathBuf,
     pub log_dir: PathBuf,
+    /// Backup of a damaged database that was recovered at startup.
+    pub db_recovered_from: Option<PathBuf>,
 }
 
 /// Forwards core events to the frontend as Tauri events.

@@ -15,6 +15,7 @@ pub async fn get_app_info(st: State<'_, AppState>) -> CmdResult<Value> {
         "dataDir": st.data_dir.to_string_lossy(),
         "logDir": st.log_dir.to_string_lossy(),
         "platform": std::env::consts::OS,
+        "dbRecoveredFrom": st.db_recovered_from.as_ref().map(|p| p.to_string_lossy().to_string()),
     }))
 }
 

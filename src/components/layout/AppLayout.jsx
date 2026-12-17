@@ -6,13 +6,22 @@ import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
 import { Toaster } from '@/components/common/Toaster';
 import { useApp, toast } from '@/stores/appStore';
-import { onEvent, EVENTS } from '@/services/api';
+import { api, onEvent, EVENTS } from '@/services/api';
 import { t } from '@/i18n';
+
+let recoveryChecked = false;
 
 const SHORTCUTS = { 1: '/', 2: '/projects', 3: '/requests?platform=github', 4: '/reviews', 5: '/automation', 6: '/ai', 7: '/prompts', 8: '/settings' };
 
 export function AppLayout() {
   const [palette, setPalette] = useState(false);
+  useEffect(() => {
+    if (recoveryChecked) return;
+    recoveryChecked = true;
+    api.appInfo().then((info) => {
+      if (info?.dbRecoveredFrom) toast.error(t('The local database was damaged and has been recovered'), t('Readable data was kept. A backup of the damaged file is at {path}', { path: info.dbRecoveredFrom }));
+    }).catch(() => {});
+  }, []);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('diffmind-sidebar') === 'collapsed');
   const toggleSidebar = () =>
     setCollapsed((c) => {

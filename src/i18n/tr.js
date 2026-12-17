@@ -883,4 +883,8 @@ export default {
   '{n} files · built {time} · refreshed automatically every 7 days': '{n} dosya · {time} oluşturuldu · 7 günde bir otomatik yenilenir',
   'Auto': 'Otomatik',
   'e.g. Use async/await, never .Result · Public endpoints require [Authorize] · No raw SQL outside repositories': 'ör. async/await kullan, asla .Result kullanma · Public endpoint\'ler [Authorize] gerektirir · Repository dışında ham SQL yok',
+  'The local database was damaged and has been recovered': 'Yerel veritabanı hasar görmüştü ve kurtarıldı',
+  'Readable data was kept. A backup of the damaged file is at {path}': 'Okunabilen veriler korundu. Hasarlı dosyanın yedeği: {path}',
+  'Automation status could not be loaded': 'Otomasyon durumu yüklenemedi',
+  'If this mentions the database, quit DiffMind from the tray and start it again; it checks and repairs the database at startup.': 'Hata veritabanıyla ilgiliyse DiffMind\'dan tepsi menüsünden çıkıp yeniden başlatın; açılışta veritabanı kontrol edilip onarılır.',
 };

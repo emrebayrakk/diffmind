@@ -37,17 +37,20 @@ pub fn run() {
             }
             tracing::info!(version = env!("CARGO_PKG_VERSION"), "DiffMind starting");
             let db_path = data_dir.join("diffmind.db");
-            let services = tauri::async_runtime::block_on(async {
-                let db = database::open(&db_path).await?;
+            let (services, db_recovered_from) = tauri::async_runtime::block_on(async {
+                let (db, recovered) = database::open_resilient(&db_path).await?;
+                if let Some(b) = &recovered {
+                    let _ = database::audit(&db, None, "database.recovered", serde_json::json!({ "backup": b.to_string_lossy() })).await;
+                }
                 prompt::templates::seed(&db).await?;
                 // Messages sent to the UI follow the saved language (Turkish by default).
                 let lang = database::settings::get(&db).await.map(|s| s.language).unwrap_or_default();
                 diffmind_core::i18n::set_current(diffmind_core::i18n::Lang::parse(&lang));
-                Ok::<_, diffmind_core::AppError>(Services::new(db, security::vault::os_vault(), Arc::new(TauriSink(handle.clone()))))
+                Ok::<_, diffmind_core::AppError>((Services::new(db, security::vault::os_vault(), Arc::new(TauriSink(handle.clone()))), recovered))
             })
             .map_err(|e| Box::new(std::io::Error::other(e.to_string())) as Box<dyn std::error::Error>)?;
             let sched = tauri::async_runtime::block_on(scheduler::start(services.clone())).map_err(|e| Box::new(std::io::Error::other(e.to_string())) as Box<dyn std::error::Error>)?;
-            app.manage(AppState { services, scheduler: Mutex::new(Some(sched)), data_dir, log_dir });
+            app.manage(AppState { services, scheduler: Mutex::new(Some(sched)), data_dir, log_dir, db_recovered_from });
             tray::build(&handle)?;
             // Started at login with --background → keep window hidden, automation runs in tray.
             if std::env::args().any(|a| a == "--background") {

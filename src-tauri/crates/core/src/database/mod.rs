@@ -34,6 +34,57 @@ pub async fn open(path: &Path) -> Result<Db> {
     Ok(pool)
 }
 
+/// Open and verify the database (`PRAGMA quick_check`).
+async fn open_checked(path: &Path) -> Result<Db> {
+    let db = open(path).await?;
+    let check: String = sqlx::query_scalar("PRAGMA quick_check").fetch_one(&db).await?;
+    if check != "ok" {
+        db.close().await;
+        return Err(crate::AppError::Database(format!("integrity check failed: {check}")));
+    }
+    Ok(db)
+}
+
+/// Open the database; if it is damaged, keep the damaged files as a backup, salvage what
+/// SQLite can still read into a fresh file and continue. Returns the backup path when a
+/// recovery happened, so the UI can tell the user.
+pub async fn open_resilient(path: &Path) -> Result<(Db, Option<std::path::PathBuf>)> {
+    let err = match open_checked(path).await {
+        Ok(db) => return Ok((db, None)),
+        Err(e) if path.exists() => e,
+        Err(e) => return Err(e),
+    };
+    tracing::error!("database unusable, recovering: {err}");
+    let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
+    let backup = path.with_file_name(format!("diffmind.corrupt-{stamp}.db"));
+    let side = |p: &Path, ext: &str| std::path::PathBuf::from(format!("{}{ext}", p.to_string_lossy()));
+    std::fs::rename(path, &backup)?;
+    for ext in ["-wal", "-shm"] {
+        if side(path, ext).exists() {
+            let _ = std::fs::rename(side(path, ext), side(&backup, ext));
+        }
+    }
+    if let Err(e) = salvage(&backup, path).await {
+        tracing::warn!("salvage failed, starting with an empty database: {e}");
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(side(path, ext));
+        }
+    }
+    let db = open_checked(path).await?;
+    Ok((db, Some(backup)))
+}
+
+/// Copy every readable page of a damaged database into a new file.
+async fn salvage(from: &Path, to: &Path) -> Result<()> {
+    let url = format!("sqlite://{}", from.to_string_lossy().replace('\\', "/"));
+    let opts = SqliteConnectOptions::from_str(&url).map_err(|e| crate::AppError::Database(e.to_string()))?;
+    let pool = SqlitePoolOptions::new().max_connections(1).connect_with(opts).await?;
+    let res = sqlx::query("VACUUM INTO ?").bind(to.to_string_lossy().to_string()).execute(&pool).await;
+    pool.close().await;
+    res?;
+    Ok(())
+}
+
 /// In-memory database for tests.
 pub async fn open_memory() -> Result<Db> {
     let opts = SqliteConnectOptions::from_str("sqlite::memory:")
@@ -122,4 +173,34 @@ pub async fn wipe_local_data(db: &Db) -> Result<()> {
     }
     tx.commit().await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn healthy_database_opens_without_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("diffmind.db");
+        let db = open(&path).await.unwrap();
+        audit(&db, None, "test.marker", serde_json::json!({})).await.unwrap();
+        db.close().await;
+        let (db, recovered) = open_resilient(&path).await.unwrap();
+        assert!(recovered.is_none());
+        assert_eq!(list_audit(&db, None, 10).await.unwrap()[0].action, "test.marker");
+    }
+
+    #[tokio::test]
+    async fn damaged_database_is_backed_up_and_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("diffmind.db");
+        std::fs::write(&path, b"this is not a sqlite database, just garbage bytes ".repeat(200)).unwrap();
+        let (db, recovered) = open_resilient(&path).await.unwrap();
+        let backup = recovered.expect("recovery reported");
+        assert!(backup.exists(), "damaged file kept as backup");
+        // The new database is fully migrated and usable.
+        let vault: crate::security::vault::Vault = std::sync::Arc::new(crate::security::vault::EphemeralStore::default());
+        providers::list(&db, &vault).await.unwrap();
+    }
 }
