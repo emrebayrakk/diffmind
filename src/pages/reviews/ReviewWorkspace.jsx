@@ -106,7 +106,7 @@ export function ReviewWorkspace() {
             <Checkbox checked={includeSummary} onChange={setIncludeSummary} label={<span className="text-xs text-dim">{t('Summary')}</span>} />
             <Tooltip content={checked.size ? t('{n} selected', { n: toPublish.length }) : t('{n} approved', { n: approved.length })}>
               <Button variant="primary" icon={Send} disabled={toPublish.length === 0 && !includeSummary} onClick={() => setConfirm(true)}>
-                Publish {toPublish.length ? `(${toPublish.length})` : ''}
+                {t('Publish')} {toPublish.length ? `(${toPublish.length})` : ''}
               </Button>
             </Tooltip>
           </>
@@ -132,7 +132,7 @@ export function ReviewWorkspace() {
             <div className="mt-2 flex justify-between text-faint"><span>{t('Changes')}</span><span><span className="text-ok">+{e.files.reduce((n, f) => n + f.additions, 0)}</span> <span className="text-danger">−{e.files.reduce((n, f) => n + f.deletions, 0)}</span></span></div>
           </div>
           <div className="flex items-center justify-between px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-faint">
-            Changed files {fileFilter && <button onClick={() => setFileFilter(null)} className="normal-case tracking-normal text-accent-2">{t('clear')}</button>}
+            {t('Changed files')} {fileFilter && <button onClick={() => setFileFilter(null)} className="normal-case tracking-normal text-accent-2">{t('clear')}</button>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-2">
             {e.files.map((f) => (

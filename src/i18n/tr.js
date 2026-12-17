@@ -717,6 +717,11 @@ export default {
   'API key (leave empty to keep the stored key)': 'API anahtarı (kayıtlı anahtarı korumak için boş bırakın)',
   'API key in OS vault': 'API anahtarı işletim sistemi kasasında',
   'CLI agents run without a shell in an empty temporary folder with tools and MCP servers disabled (Codex: read-only sandbox). Repository code is never executed and files are never modified.': 'CLI ajanları kabuk olmadan, boş bir geçici klasörde, araçlar ve MCP sunucuları devre dışı bırakılarak çalışır (Codex: salt okunur sanal alan). Depo kodu asla çalıştırılmaz ve dosyalar asla değiştirilmez.',
+  'The diff, surrounding code and PR/MR description from this repository will be sent to:': 'Bu deponun diff’i, çevreleyen kodu ve PR/MR açıklaması şu sağlayıcılara gönderilecek:',
+  'CLI agents run locally but use their remote model provider.': 'CLI ajanları yerel çalışır ancak uzak model sağlayıcılarını kullanır.',
+  'Synchronized from {platform} through DiffMind’s local Rust services.': '{platform} üzerinden DiffMind’ın yerel Rust servisleriyle eşitlendi.',
+  'Changed files': 'Değişen dosyalar',
+  'Strict Local Inference Mode is on. These providers are not verified local endpoints and cannot be used: {names}': 'Katı Yerel Çıkarım Modu açık. Şu sağlayıcılar doğrulanmış yerel uç nokta olmadığı için kullanılamaz: {names}',
   // Hata türleri (bağlantı durumu "error: <tür>")
   'Ai': 'Yapay zekâ sağlayıcısı',
   'Ai Output': 'Yapay zekâ çıktısı',

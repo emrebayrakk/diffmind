@@ -107,7 +107,7 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
           {blocked.length > 0 && (
             <div className="flex gap-2 rounded-md border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
               <ShieldAlert className="size-4 shrink-0" />
-              Strict Local Inference Mode is on. {blocked.map((p) => p.name).join(', ')} {blocked.length > 1 ? 'are' : 'is'} not a verified local endpoint and cannot be used.
+              {t('Strict Local Inference Mode is on. These providers are not verified local endpoints and cannot be used: {names}', { names: blocked.map((p) => p.name).join(', ') })}
             </div>
           )}
           {needConsent.length > 0 && blocked.length === 0 && (
@@ -116,11 +116,11 @@ export function StartReviewDialog({ open, onClose, projectId, onStart, title = t
                 <Cloud className="size-4 shrink-0 text-accent-2" />
                 <div className="space-y-2">
                   <p>
-                    The diff, surrounding code and PR/MR description from this repository will be sent to{' '}
+                    {t('The diff, surrounding code and PR/MR description from this repository will be sent to:')}{' '}
                     {needConsent.map((p) => (
                       <Badge key={p.id} tone="blue" className="mx-0.5">{p.name}{p.model ? ` · ${p.model}` : ''}</Badge>
                     ))}
-                    . CLI agents run locally but use their remote model provider.
+                    {t('CLI agents run locally but use their remote model provider.')}
                   </p>
                   <Checkbox checked={consent} onChange={setConsent} label={<span className="text-fg">{t('I consent to send this repository\'s code context to these providers')}</span>} />
                 </div>

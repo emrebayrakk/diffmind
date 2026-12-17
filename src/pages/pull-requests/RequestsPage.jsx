@@ -78,7 +78,7 @@ export function RequestsPage() {
       <PageHeader
         icon={Icon}
         title={isGl ? t('Merge requests') : t('Pull requests')}
-        description={`Synchronized from ${isGl ? 'GitLab' : 'GitHub'} through DiffMind's local Rust services.`}
+        description={t('Synchronized from {platform} through DiffMind’s local Rust services.', { platform: isGl ? 'GitLab' : 'GitHub' })}
         actions={<Button icon={RefreshCw} loading={refreshing} onClick={refresh} disabled={!scoped.length}>{t('Refresh from {platform}', { platform: isGl ? 'GitLab' : 'GitHub' })}</Button>}
       />
       <div className="space-y-3 px-6 pt-4">
