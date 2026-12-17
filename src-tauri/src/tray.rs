@@ -2,6 +2,8 @@
 
 use crate::state::AppState;
 use diffmind_core::database;
+use diffmind_core::i18n::localize_current as l10n;
+use tauri::Wry;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
@@ -14,15 +16,36 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// Tray menu items, kept so their labels can follow the UI language.
+pub struct TrayItems {
+    show: MenuItem<Wry>,
+    pause: MenuItem<Wry>,
+    resume: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+/// Re-label the tray menu in the current language.
+pub fn apply_language(app: &AppHandle) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.show.set_text(l10n("Open DiffMind"));
+        let _ = items.pause.set_text(l10n("Pause automation"));
+        let _ = items.resume.set_text(l10n("Resume automation"));
+        let _ = items.quit.set_text(l10n("Quit DiffMind (stops automation)"));
+    }
+    if let Some(tray) = app.tray_by_id("diffmind-tray") {
+        let _ = tray.set_tooltip(Some(l10n("DiffMind — local automation running")));
+    }
+}
+
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Open DiffMind", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Pause automation", true, None::<&str>)?;
-    let resume = MenuItem::with_id(app, "resume", "Resume automation", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", l10n("Open DiffMind"), true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", l10n("Pause automation"), true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", l10n("Resume automation"), true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit DiffMind (stops automation)", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l10n("Quit DiffMind (stops automation)"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &sep, &pause, &resume, &sep, &quit])?;
     let mut builder = TrayIconBuilder::with_id("diffmind-tray")
-        .tooltip("DiffMind — local automation running")
+        .tooltip(l10n("DiffMind — local automation running"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, ev| match ev.id().as_ref() {
@@ -51,5 +74,6 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         builder = builder.icon(icon.clone());
     }
     builder.build(app)?;
+    app.manage(TrayItems { show, pause, resume, quit });
     Ok(())
 }

@@ -180,7 +180,7 @@ function PublishingTab({ s, set, isLocal }) {
         <CardHeader title={t('Publishing policy')} description={t('Automatic analysis and automatic publishing are separate. DiffMind never approves, requests changes or merges.')} />
         <div className="space-y-2 p-4">
           {[
-            ['manual', t('Manual'), 'AI reviews and saves results. You approve each comment before it is published.'],
+            ['manual', t('Manual'), t('AI reviews and saves results. You approve each comment before it is published.')],
             ['selective', t('Selective auto-publish'), t('Publish findings that match per-severity rules; others wait for approval.')],
             ['full_auto', t('Full auto-publish'), t('Publish all findings that pass confidence, severity, mapping, duplicate and stale-SHA checks.')],
           ].map(([v, title, desc]) => (

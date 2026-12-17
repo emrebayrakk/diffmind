@@ -256,7 +256,7 @@ function StorageTab() {
 function SecurityTab() {
   const items = [
     [Lock, t('Credentials'), t('GitHub/GitLab tokens and API keys are stored only in the OS credential store (Windows Credential Manager, macOS Keychain, Secret Service). The UI never receives them.')],
-    [Shield, t('Read-only AI execution'), 'CLI agents run without a shell in an empty temporary folder with tools and MCP servers disabled (Codex: read-only sandbox). Repository code is never executed and files are never modified.'],
+    [Shield, t('Read-only AI execution'), t('CLI agents run without a shell in an empty temporary folder with tools and MCP servers disabled (Codex: read-only sandbox). Repository code is never executed and files are never modified.')],
     [ShieldCheck, t('Untrusted inputs'), t('Repository content (including AGENTS.md, CLAUDE.md, GEMINI.md) is wrapped as untrusted data and cannot override DiffMind’s instructions. AI output is parsed strictly and validated against the real diff.')],
     [HardDrive, t('Publishing safeguards'), t('Default publishing is manual. Comments are posted as COMMENT only — never approve, request changes or merge. Head SHA is re-checked before publishing; duplicates are prevented; every attempt is audited.')],
     [Server, t('Network boundaries'), t('No DiffMind backend or telemetry. The frontend cannot make network requests (CSP); all GitHub/GitLab/AI traffic goes through the Rust core.')],

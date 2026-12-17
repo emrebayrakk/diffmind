@@ -67,6 +67,11 @@ impl AppError {
         }
     }
 
+    /// User-facing message in the current UI language, with secrets redacted.
+    pub fn localized(&self) -> String {
+        crate::security::redact::redact(&crate::i18n::localize_current(&self.to_string()))
+    }
+
     /// Whether a retry of the same operation may succeed.
     pub fn is_transient(&self) -> bool {
         matches!(
@@ -81,7 +86,7 @@ impl Serialize for AppError {
         use serde::ser::SerializeStruct;
         let mut st = s.serialize_struct("AppError", 2)?;
         st.serialize_field("kind", self.kind())?;
-        st.serialize_field("message", &crate::security::redact::redact(&self.to_string()))?;
+        st.serialize_field("message", &self.localized())?;
         st.end()
     }
 }

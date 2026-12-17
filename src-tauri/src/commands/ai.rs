@@ -40,7 +40,9 @@ pub async fn test_provider(st: State<'_, AppState>, id: String) -> CmdResult<Pro
     let cfg = providers::get(&s.db, &s.vault, &id).await?;
     let key = providers::api_key(&s.db, &s.vault, &id).await?;
     let p = ai::build(cfg, key)?;
-    let status = p.status().await?;
+    let mut status = p.status().await?;
+    status.message = status.message.map(|m| diffmind_core::i18n::localize_current(&m));
+    status.auth_detail = status.auth_detail.map(|m| diffmind_core::i18n::localize_current(&m));
     if !status.models.is_empty() {
         providers::save_models(&s.db, &id, &status.models).await?;
     }

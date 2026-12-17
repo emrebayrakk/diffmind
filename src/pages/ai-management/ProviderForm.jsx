@@ -89,7 +89,7 @@ export function ProviderForm({ open, onClose, initial, defaultKind, onSave }) {
           <Input value={f.model || ''} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder={t('model name')} />
         </Field>
         {needsKey && (
-          <Field label={initial?.hasCredential ? 'API key (leave empty to keep the stored key)' : 'API key'}>
+          <Field label={initial?.hasCredential ? t('API key (leave empty to keep the stored key)') : t('API key')}>
             <Input type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={initial?.hasCredential ? '•••••••• stored in OS vault' : 'sk-…'} />
           </Field>
         )}

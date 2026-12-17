@@ -40,6 +40,9 @@ pub fn run() {
             let services = tauri::async_runtime::block_on(async {
                 let db = database::open(&db_path).await?;
                 prompt::templates::seed(&db).await?;
+                // Messages sent to the UI follow the saved language (Turkish by default).
+                let lang = database::settings::get(&db).await.map(|s| s.language).unwrap_or_default();
+                diffmind_core::i18n::set_current(diffmind_core::i18n::Lang::parse(&lang));
                 Ok::<_, diffmind_core::AppError>(Services::new(db, security::vault::os_vault(), Arc::new(TauriSink(handle.clone()))))
             })
             .map_err(|e| Box::new(std::io::Error::other(e.to_string())) as Box<dyn std::error::Error>)?;

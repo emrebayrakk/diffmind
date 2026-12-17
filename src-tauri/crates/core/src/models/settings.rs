@@ -587,6 +587,9 @@ pub struct JobLogEntry {
 pub struct FileCoverage {
     pub path: String,
     pub analyzed: bool,
+    /// Intentionally skipped by filters (not a failure). Derived when read.
+    #[serde(default)]
+    pub excluded: bool,
     pub reason: Option<String>,
     pub additions: u32,
     pub deletions: u32,

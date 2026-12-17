@@ -14,7 +14,7 @@ const PAGES = () => [
   [t('Merge requests (GitLab)'), '/requests?platform=gitlab'],
   [t('Review history'), '/reviews'],
   [t('Automation center'), '/automation'],
-  ['AI management', '/ai'],
+  [t('AI management'), '/ai'],
   [t('Review profiles'), '/ai?tab=profiles'],
   [t('Prompt management'), '/prompts'],
   [t('Settings · Connections'), '/settings?tab=connections'],

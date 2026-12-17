@@ -178,7 +178,7 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
     for f in &input.diff.files {
         match filter.decide(f) {
             FilterDecision::Include => included.push(f),
-            FilterDecision::Exclude(reason) => coverage.push(FileCoverage { path: f.path().into(), analyzed: false, reason: Some(format!("excluded: {reason}")), additions: f.additions, deletions: f.deletions }),
+            FilterDecision::Exclude(reason) => coverage.push(FileCoverage { path: f.path().into(), analyzed: false, excluded: true, reason: Some(format!("excluded: {reason}")), additions: f.additions, deletions: f.deletions }),
         }
     }
     if included.is_empty() {
@@ -214,7 +214,7 @@ pub async fn run_review(input: ReviewInput, agents: Vec<AgentSpec>, execution_id
         if !analyzed {
             partial = true;
         }
-        coverage.push(FileCoverage { path: p.clone(), analyzed, reason: if analyzed { None } else { Some(reasons.get(&p).cloned().unwrap_or_else(|| "not analyzed".into())) }, additions: f.additions, deletions: f.deletions });
+        coverage.push(FileCoverage { path: p.clone(), analyzed, excluded: false, reason: if analyzed { None } else { Some(reasons.get(&p).cloned().unwrap_or_else(|| "not analyzed".into())) }, additions: f.additions, deletions: f.deletions });
     }
     let multi = runs.len() > 1;
     let (findings, agreement) = if multi {

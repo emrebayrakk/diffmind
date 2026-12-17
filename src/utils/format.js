@@ -39,7 +39,7 @@ export function sevLabel(s) {
 /** Translated value for a few free-form backend enums (connection status, comment kinds, sources). */
 export function enumLabel(s) {
   if (!s) return '';
-  if (String(s).startsWith('error: ')) return `${t('Error')}: ${s.slice(7)}`;
+  if (String(s).startsWith('error: ')) return `${t('Error')}: ${labelize(s.slice(7))}`;
   if (String(s).startsWith('review:')) return `${t('Review')}: ${labelize(s.slice(7))}`;
   return labelize(s);
 }

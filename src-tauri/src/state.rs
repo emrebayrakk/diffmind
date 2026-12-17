@@ -16,7 +16,9 @@ pub struct AppState {
 pub struct TauriSink(pub AppHandle);
 
 impl EventSink for TauriSink {
-    fn emit(&self, event: &str, payload: serde_json::Value) {
+    fn emit(&self, event: &str, mut payload: serde_json::Value) {
+        // Progress and error texts are produced in English by the core; translate for the UI.
+        diffmind_core::i18n::localize_json(&mut payload, &["message", "error"]);
         let _ = self.0.emit(event, payload);
     }
 }

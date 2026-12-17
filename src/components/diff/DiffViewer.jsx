@@ -169,7 +169,7 @@ function FileSection({ file, mode, findingMap, selectedId, onSelect, defaultOpen
           {path}
         </span>
         {count > 0 && <Badge tone="warn">{t('{n} findings', { n: count })}</Badge>}
-        {coverage && !coverage.analyzed && <Badge>{coverage.reason?.startsWith('excluded') ? t('excluded') : t('not analyzed')}</Badge>}
+        {coverage && !coverage.analyzed && <Badge>{coverage.excluded ? t('excluded') : t('not analyzed')}</Badge>}
         <span className="ml-auto flex shrink-0 gap-2 font-mono text-[11px]">
           <span className="text-ok">+{file.additions}</span>
           <span className="text-danger">−{file.deletions}</span>

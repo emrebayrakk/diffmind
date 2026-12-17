@@ -76,6 +76,13 @@ comment are localized too. A project can override the language in *Review config
 Review & comment language*. UI strings live in `src/i18n/` (English keys, Turkish dictionary).
 A test fails if any visible string has no Turkish translation.
 
+Backend messages (errors, job logs and failure reasons, skip reasons, file-coverage notes, progress
+events, tray menu) are created in English inside Rust and translated when they are sent to the UI
+(`src-tauri/crates/core/src/i18n/messages.rs`). Stored history is therefore shown in the current
+language too. Error text returned by external services (GitHub, GitLab, AI APIs) is shown as-is
+under a translated prefix. A Rust test scans the sources and fails if a message has no Turkish
+pattern.
+
 ## Project layout
 
 ```

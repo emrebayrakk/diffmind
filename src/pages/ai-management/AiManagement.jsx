@@ -39,7 +39,7 @@ function ProviderCard({ p, consented, onEdit, onDelete, onChanged }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <LocalityBadge locality={p.locality} kind={p.kind} />
-        {['openai', 'anthropic', 'gemini', 'openai_compatible'].includes(p.kind) && <Badge tone={p.hasCredential ? 'ok' : 'warn'}>{p.hasCredential ? 'API key in OS vault' : 'no API key'}</Badge>}
+        {['openai', 'anthropic', 'gemini', 'openai_compatible'].includes(p.kind) && <Badge tone={p.hasCredential ? 'ok' : 'warn'}>{p.hasCredential ? t('API key in OS vault') : 'no API key'}</Badge>}
         {p.locality !== 'local' && (
           <button
             onClick={async () => { await attempt(() => (consented ? api.revokeConsent(p.id) : api.grantConsent(p.id))); onChanged(); }}

@@ -24,7 +24,7 @@ pub async fn get_settings(st: State<'_, AppState>) -> CmdResult<AppSettings> {
 }
 
 #[tauri::command]
-pub async fn update_settings(st: State<'_, AppState>, settings: AppSettings) -> CmdResult<AppSettings> {
+pub async fn update_settings(app: tauri::AppHandle, st: State<'_, AppState>, settings: AppSettings) -> CmdResult<AppSettings> {
     if settings.global_max_concurrent == 0 || settings.global_max_concurrent > 16 {
         return Err(AppError::Invalid("global concurrency must be between 1 and 16".into()));
     }
@@ -33,6 +33,8 @@ pub async fn update_settings(st: State<'_, AppState>, settings: AppSettings) -> 
     let mut s = settings;
     s.remote_consents = current.remote_consents;
     database::settings::put(&st.services.db, &s).await?;
+    diffmind_core::i18n::set_current(diffmind_core::i18n::Lang::parse(&s.language));
+    crate::tray::apply_language(&app);
     database::audit(&st.services.db, None, "settings.updated", json!({ "privacyMode": s.privacy_mode, "automationPaused": s.automation_paused })).await?;
     st.services.wake.notify_one();
     Ok(s)

@@ -5,6 +5,7 @@ use diffmind_core::automation::runner;
 use diffmind_core::database::{executions, projects};
 use diffmind_core::events::names;
 use diffmind_core::hosting;
+use diffmind_core::i18n;
 use diffmind_core::localrepo::LocalDiffMode;
 use diffmind_core::models::*;
 use diffmind_core::publishing::{self, PublishOptions, PublishSummary};
@@ -58,7 +59,9 @@ pub async fn cancel_review(st: State<'_, AppState>, run_id: String) -> CmdResult
 
 #[tauri::command]
 pub async fn list_executions(st: State<'_, AppState>, filter: Option<executions::ExecutionFilter>) -> CmdResult<Vec<ReviewExecution>> {
-    executions::list(&st.services.db, &filter.unwrap_or_default()).await
+    let mut list = executions::list(&st.services.db, &filter.unwrap_or_default()).await?;
+    list.iter_mut().for_each(i18n::localize_execution);
+    Ok(list)
 }
 
 #[derive(Serialize)]
@@ -74,15 +77,22 @@ pub struct ExecutionDetail {
 #[tauri::command]
 pub async fn get_execution(st: State<'_, AppState>, id: String) -> CmdResult<ExecutionDetail> {
     let db = &st.services.db;
-    let execution = executions::get(db, &id).await?;
+    let mut execution = executions::get(db, &id).await?;
+    i18n::localize_execution(&mut execution);
     let project = match &execution.project_id {
         Some(p) => projects::get(db, p).await.ok(),
         None => None,
     };
     Ok(ExecutionDetail {
-        findings: executions::findings(db, &id).await?,
+        findings: executions::findings(db, &id).await?.into_iter().map(|mut f| {
+            i18n::localize_finding(&mut f);
+            f
+        }).collect(),
         diff: executions::diff_cache(db, &id).await?,
-        published: executions::published_for_execution(db, &id).await?,
+        published: executions::published_for_execution(db, &id).await?.into_iter().map(|mut c| {
+            c.error = c.error.map(|e| i18n::localize_current(&e));
+            c
+        }).collect(),
         project,
         execution,
     })
@@ -90,7 +100,9 @@ pub async fn get_execution(st: State<'_, AppState>, id: String) -> CmdResult<Exe
 
 #[tauri::command]
 pub async fn update_finding(st: State<'_, AppState>, id: String, patch: FindingPatch) -> CmdResult<Finding> {
-    executions::update_finding(&st.services.db, &id, &patch).await
+    let mut f = executions::update_finding(&st.services.db, &id, &patch).await?;
+    i18n::localize_finding(&mut f);
+    Ok(f)
 }
 
 /// User-approved publishing of selected findings (and optionally the summary).
@@ -108,7 +120,10 @@ pub async fn publish_findings(st: State<'_, AppState>, execution_id: String, fin
         Some(c) => c.lang,
         None => diffmind_core::i18n::Lang::parse(&diffmind_core::database::settings::get(&s.db).await?.language),
     };
-    let sum = publishing::publish(&s.db, &h, &project, &execution_id, PublishOptions { finding_ids, include_summary, automatic: false, comment_template: template, lang }).await?;
+    let mut sum = publishing::publish(&s.db, &h, &project, &execution_id, PublishOptions { finding_ids, include_summary, automatic: false, comment_template: template, lang }).await?;
+    for r in sum.results.iter_mut() {
+        r.error = r.error.take().map(|e| i18n::localize_current(&e));
+    }
     // Close out the automation job if every remaining finding is decided.
     if let Some(job_id) = &exec.job_id {
         let open = executions::findings(&s.db, &execution_id).await?.iter().any(|f| f.status == FindingStatus::Open || f.status == FindingStatus::Approved);

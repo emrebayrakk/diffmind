@@ -81,7 +81,7 @@ export function ReviewWorkspace() {
   const e = data.execution;
   const p = data.project;
   const analyzedCount = e.files.filter((f) => f.analyzed).length;
-  const notAnalyzed = e.files.filter((f) => !f.analyzed && !(f.reason || '').startsWith('excluded'));
+  const notAnalyzed = e.files.filter((f) => !f.analyzed && !f.excluded);
 
   return (
     <div className="flex h-full flex-col">

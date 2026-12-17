@@ -3,6 +3,7 @@ use crate::state::AppState;
 use diffmind_core::automation::scheduler::{self, next_poll_due, PollReport};
 use diffmind_core::database::{self, connections, jobs, projects, providers};
 use diffmind_core::events::names;
+use diffmind_core::i18n;
 use diffmind_core::models::*;
 use diffmind_core::AppError;
 use serde::Serialize;
@@ -66,7 +67,7 @@ pub async fn get_automation_overview(st: State<'_, AppState>) -> CmdResult<Autom
             last_polled_at: cp.last_polled_at,
             last_success_at: cp.last_success_at,
             next_poll_at: next,
-            last_error: cp.last_error,
+            last_error: cp.last_error.map(|e| i18n::localize_current(&e)),
             counts: jobs::counts(&s.db, Some(&p.id)).await?,
             project: p,
         });
@@ -88,12 +89,16 @@ pub async fn get_automation_overview(st: State<'_, AppState>) -> CmdResult<Autom
 
 #[tauri::command]
 pub async fn list_jobs(st: State<'_, AppState>, filter: Option<jobs::JobFilter>) -> CmdResult<Vec<AutomationJob>> {
-    jobs::list(&st.services.db, &filter.unwrap_or_default()).await
+    let mut list = jobs::list(&st.services.db, &filter.unwrap_or_default()).await?;
+    list.iter_mut().for_each(i18n::localize_job);
+    Ok(list)
 }
 
 #[tauri::command]
 pub async fn get_job(st: State<'_, AppState>, id: String) -> CmdResult<AutomationJob> {
-    jobs::get(&st.services.db, &id).await
+    let mut j = jobs::get(&st.services.db, &id).await?;
+    i18n::localize_job(&mut j);
+    Ok(j)
 }
 
 #[tauri::command]
@@ -161,7 +166,9 @@ pub async fn set_project_paused(st: State<'_, AppState>, project_id: String, pau
 #[tauri::command]
 pub async fn poll_project_now(st: State<'_, AppState>, project_id: String) -> CmdResult<PollReport> {
     let p = projects::get(&st.services.db, &project_id).await?;
-    scheduler::poll_project(&st.services, &p).await
+    let mut r = scheduler::poll_project(&st.services, &p).await?;
+    r.skipped = r.skipped.iter().map(|s| i18n::localize_current(s)).collect();
+    Ok(r)
 }
 
 #[tauri::command]

@@ -712,6 +712,27 @@ export default {
   'new side': 'yeni taraf',
   'old side': 'eski taraf',
 
+  'AI reviews and saves results. You approve each comment before it is published.': 'Yapay zekâ inceler ve sonuçları kaydeder. Her yorumu yayınlanmadan önce siz onaylarsınız.',
+  'API key': 'API anahtarı',
+  'API key (leave empty to keep the stored key)': 'API anahtarı (kayıtlı anahtarı korumak için boş bırakın)',
+  'API key in OS vault': 'API anahtarı işletim sistemi kasasında',
+  'CLI agents run without a shell in an empty temporary folder with tools and MCP servers disabled (Codex: read-only sandbox). Repository code is never executed and files are never modified.': 'CLI ajanları kabuk olmadan, boş bir geçici klasörde, araçlar ve MCP sunucuları devre dışı bırakılarak çalışır (Codex: salt okunur sanal alan). Depo kodu asla çalıştırılmaz ve dosyalar asla değiştirilmez.',
+  // Hata türleri (bağlantı durumu "error: <tür>")
+  'Ai': 'Yapay zekâ sağlayıcısı',
+  'Ai Output': 'Yapay zekâ çıktısı',
+  'Auth': 'Kimlik doğrulama',
+  'Forbidden': 'Erişim reddedildi',
+  'Git': 'Git',
+  'Invalid': 'Geçersiz giriş',
+  'Network': 'Ağ',
+  'Not Found': 'Bulunamadı',
+  'Other': 'Diğer',
+  'Process': 'İşlem',
+  'Rate Limited': 'İstek sınırı aşıldı',
+  'Remote': 'Uzak servis',
+  'Timeout': 'Zaman aşımı',
+  'Vault': 'Kimlik deposu',
+
   // Küçük harfli etiketler ve parçalar
   'active': 'etkin',
   'ai-review': 'ai-review',

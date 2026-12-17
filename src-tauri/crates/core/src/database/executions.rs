@@ -174,6 +174,7 @@ pub async fn get(db: &Db, id: &str) -> Result<ReviewExecution> {
         .map(|f| FileCoverage {
             path: f.get("path"),
             analyzed: f.get::<i64, _>("analyzed") != 0,
+            excluded: f.get::<Option<String>, _>("reason").map(|r| r.starts_with("excluded")).unwrap_or(false),
             reason: f.get("reason"),
             additions: f.get::<i64, _>("additions") as u32,
             deletions: f.get::<i64, _>("deletions") as u32,
