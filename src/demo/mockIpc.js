@@ -53,7 +53,7 @@ const demoLang = new URLSearchParams(window.location.search).get('lang');
 let settings = { ...fixture.settings, automationPaused: false, ...(demoLang ? { language: demoLang } : {}) };
 
 const handlers = {
-  get_app_info: () => ({ version: '0.1.0', dataDir: 'C:/Users/you/AppData/Roaming/com.diffmind.desktop', logDir: 'C:/Users/you/AppData/Local/com.diffmind.desktop/logs', platform: 'windows' }),
+  get_app_info: () => ({ version: '0.2.0', dataDir: 'C:/Users/you/AppData/Roaming/com.diffmind.desktop', logDir: 'C:/Users/you/AppData/Local/com.diffmind.desktop/logs', platform: 'windows' }),
   get_settings: () => settings,
   update_settings: ({ settings: s }) => (settings = { ...s, remoteConsents: settings.remoteConsents }),
   grant_remote_consent: () => settings,
