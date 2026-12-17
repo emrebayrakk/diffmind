@@ -9,6 +9,7 @@ const MAX_REFUNDS_PER_DAY = 5;
  * @param {object} user   authenticated user making the request
  * @param {string} orderId
  * @param {number} amount refund amount in TRY
+ * @returns {Promise<{orderId: string, refunded: string}>} the new refunded total
  */
 async function refundOrder(user, orderId, amount) {
   const order = await db.query(`SELECT * FROM orders WHERE id = '${orderId}'`);
