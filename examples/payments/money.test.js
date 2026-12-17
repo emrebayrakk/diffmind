@@ -19,3 +19,7 @@ test('allocate validates its input', () => {
   assert.throws(() => allocate(100, 0), RangeError);
   assert.throws(() => allocate(-1, 2), RangeError);
 });
+
+test('allocate handles amounts smaller than the number of parts', () => {
+  assert.deepEqual(allocate(2, 5), [1, 1, 0, 0, 0]);
+});
